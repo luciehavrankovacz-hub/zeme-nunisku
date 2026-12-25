@@ -37689,6 +37689,11 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🏔️ Hory, řeky a vodopády</b> – zasněžené štíty, říčky s mosty a vodopády. Na mapě světa najdeš Himálaj, Andy i Alpy! Projdeš všude, je to jen na pohled (jen ve 3D)<br>
+    • <b>🐧 Zvířata v krajině</b> – hejna ptáků, dravci, motýli, zajíci, tučňáci na ledu, ryby, delfíni a velryby v moři (jen ve 3D)<br>
+    • <b>💥 Oheň a výbuchy</b> – děla šlehají plameny, zásahy vybuchují, poškozené domy hoří a obraz se otřese (jen ve 3D)<br>
+    • <b>😴 Vesničané se netoulají</b> – když dotěží a poblízku už nic není, počkají, až jim dáš novou práci<br>
+    • <b>🙏 Mnich léčí pomaleji</b> – jednoho vojáka teď uzdravuje asi 20 vteřin<br>
     • <b>🎬 FILM Z BITVY!</b> – po konci hry klikni na FILM Z BITVY. Uvidíš, jak rostlo tvoje město, nejlepší bitvy a na konci zpomaleně, jak padl král. Trvá nejvýš 3 minuty (jen ve 3D)<br>
     • <b>🙏 Lepší mnich</b> – už se necuká, nikdy nebojuje a pořád léčí. Očarovat někoho umí jednou za 5 minut a stojí trojnásobek<br>
     • <b>✨ Ostřejší obraz</b> – když počítač na chvilku nestíhá, hra se pak sama vrátí ke stínům a ostrému obrazu. Hezčí vrby a siluety<br>
@@ -47576,10 +47581,17 @@ void promen(out vec3 P, out vec3 N){
     rotX(q, a); rotX(n, a); p = q + aPivot;
   }else if(typ < 36.5){                            /* náklad na zádech */
     schov = 1.0 - step(abs(typ - 32.0 - nak), 0.5);
+  }else if(typ < 39.5){                            /* křídla ptáků a motýlů (39 = vnější půlka, ohýbá se v lokti) */
+    if(typ > 38.5){ float e = faz*14.0; q.x -= e; rotZ(q, faz*(0.12 + 0.75*chod*sin(kf - 0.9))); q.x += e; }
+    float a = faz*(0.10 + 0.72*chod*sin(kf)); rotZ(q, a); rotZ(n, a); p = q + aPivot;
+  }else if(typ < 40.5){                            /* ocasní ploutev velryby */
+    float a = 0.36*sin(kf)*chod; rotX(q, a); rotX(n, a); p = q + aPivot;
   }
   if(schov > 0.5) p = aPivot;
 
-  if(jeLod > 0.5){                                 /* loď se houpe; potopená jde ke dnu */
+  if(akce > 5.5){                                  /* letí nebo skáče z vody: jen náklon nosu */
+    rotX(p, iD.w); rotX(n, iD.w);
+  }else if(jeLod > 0.5){                           /* loď se houpe; potopená jde ke dnu */
     float hl = 1.0 - um;
     rotZ(p, sin(t*0.95)*0.050*hl + um*0.55); rotZ(n, um*0.55);
     rotX(p, sin(t*0.72)*0.030*hl - um*0.45); rotX(n, -um*0.45);
@@ -49344,7 +49356,7 @@ R3.postavPovrch = function(){
         float sk = smoothstep(0.15, 0.75, T.b + (n3.r - 0.5)*0.5);
         vec3 sr = mix(vec3(0.150, 0.140, 0.135), vec3(0.330, 0.300, 0.270), n3.b)*(0.72 + 0.55*smoothstep(0.35, 0.65, n4.r));
         sr = mix(sr, sr*vec3(1.35, 1.0, 0.72), (1.0 - tr)*(1.0 - sn)*0.8);
-        float cep = max(sn*0.8, smoothstep(58.0, 78.0, vSvet.y + n3.r*26.0));
+        float cep = max(sn*0.8, smoothstep(96.0, 124.0, vSvet.y + n3.r*26.0));
         sr = mix(sr, vec3(0.80, 0.86, 0.92), cep*smoothstep(0.35, 0.60, n3.g + 0.15));
         sr = mix(sr, c*0.8, smoothstep(0.60, 0.72, n2.g)*(1.0 - sk*0.4)*0.6);
         c = mix(c, sr, sk);
@@ -49427,7 +49439,7 @@ R3.posunPovrch = function(){
   if((this.vodaC = (this.vodaC||0)-1) <= 0){
     this.vodaC = 8; let je = false;
     if(KRAJ.jeVoda){ const a0 = klam(x0/40|0, 0, KRAJ.sl-1), a1 = klam(x1/40|0, 0, KRAJ.sl-1), c0 = klam(z0/40|0, 0, KRAJ.ra-1), c1 = klam(z1/40|0, 0, KRAJ.ra-1);
-      for(let z = c0; z <= c1 && !je; z++) for(let x = a0; x <= a1; x++) if(TEREN.bunky[z*KRAJ.sl+x] === 1){ je = true; break; } }
+      for(let z = c0; z <= c1 && !je; z++) for(let x = a0; x <= a1; x++) if(KRAJ.breh[z*KRAJ.sl+x] < .4){ je = true; break; } }
     this.vodaVid = je;
   }
   this.vodaUzel.visible = this.vodaVid;
@@ -49608,7 +49620,7 @@ R3.naplnRostliny = function(){
       const h = hes3(cx, cz), x = (cx+hes3(cz, cx, 1))*kr, z = (cz+hes3(cx, cz, 2))*kr;
       if(!this.videt(x, z, 30)) continue;
       const i = klam(z/40|0, 0, KRAJ.ra-1)*sl + klam(x/40|0, 0, sl-1), b = BIOMY[BIOM_KL[KRAJ.biom[i]]];
-      if(KRAJ.breh[i] < 1.7 || TEREN.bunky[i] !== 0 || OKNO.spina[i] > 90 || OKNO.cesty[i] > 70 || (MLHA.zap && MLHA.znam && !MLHA.znam[i])) continue;
+      if(KRAJ.breh[i] < 1.7 || KRAJ.hora && KRAJ.hora[i] > 14 || TEREN.bunky[i] !== 0 || OKNO.spina[i] > 90 || OKNO.cesty[i] > 70 || (MLHA.zap && MLHA.znam && !MLHA.znam[i])) continue;
       if(b.t < .3){ if(h > .985) this.pisRost(this.davkaRost("kamen", jem), x, this.vyska(x, z)-1, z, .16+.2*hes3(cx, cz, 5), h*60, BILA3, h, 1); continue; }
       /* tráva jen v hebkých ostrůvcích, kvítí pohromadě jako záhonky – mezi tím čistý trávník */
       const hust = sum3(x*0.0021+.31, z*0.0021+.31, 0), louka = sum3(x*0.0030+.77, z*0.0030+.13, 0);
@@ -50540,7 +50552,7 @@ zvuk = function(t){
 /* ------------------------------------------------------------
    MNICH
    ------------------------------------------------------------ */
-const MNICH_NABIJI = 300, MNICH_DOSAH = 150, MNICH_KOUZLO = 240, MNICH_LECI = 17;
+const MNICH_NABIJI = 300, MNICH_DOSAH = 150, MNICH_KOUZLO = 240, MNICH_LECI = 6;
 function lzeLecit(m, o){ return !o.mrtvy && o!==m && o.side>=0 && !jeNepritel(m.side, o.side) && o.hp < o.maxHp-0.5 && !JED[o.kind].stroj && !JED[o.kind].lod && !o.naPalube; }
 function lzeOcarovat(m, o){ return o && !o.mrtvy && o.druh==="jednotka" && jeNepritel(m.side, o.side) && o.kind!=="kral" && !JED[o.kind].lod && !o.naPalube; }
 function zacniCarovat(m, cil, bezReci){
@@ -50758,6 +50770,36 @@ zdrojSVG = function(kind, va){
   if(kind!=="zver") return zdrojSVGPredZveri(kind, va);
   const jel = (x, y, m, o) => `<g transform="translate(${x} ${y}) scale(${o?-m:m} ${m})"><ellipse cx="0" cy="17" rx="15" ry="3" fill="rgba(0,0,0,.2)"/><path d="M-9 4 V17 M-4 5 V17 M6 5 V17 M10 3 V17" stroke="#8a5a34" stroke-width="2.4"/><ellipse cx="0" cy="0" rx="14" ry="8" fill="#a9713f"/><path d="M10 -3 L16 -15" stroke="#a9713f" stroke-width="6"/><ellipse cx="19" cy="-17" rx="6" ry="4" fill="#b98050"/><path d="M15 -20 q-4 -8 1 -13 M16 -21 q3 -7 8 -9 M15 -27 l-5 -2" stroke="#6b4a2c" stroke-width="1.8" fill="none"/><circle cx="20" cy="-18" r="1" fill="#17121a"/><circle cx="-13" cy="-3" r="3" fill="#fff3da"/></g>`;
   return svgObal(jel(34, 52, 1.05) + jel(68, 62, .95, 1) + jel(42, 78, 1.1));
+};
+
+/* ---------- v135: vesničané nechodí za prací přes celou mapu ----------
+   „kdyz nemaji kam blizko tak nechodeji pres celou mapu tezit ale zustanou na
+   miste a flakaji se dokud jim nedas praci". Platí jen, když si práci hledají
+   SAMI; rozkaz hráče a tlačítko „Všichni těžit" smí poslat kohokoli kamkoli.
+   Počítačoví soupeři chodí jako dřív, jinak by se jim zastavilo hospodářství. */
+const PRACE_BLIZKO = 450;
+let samiHledaji = 0, flakaciKdy = -99;
+const updJednotkuPredFlakanim = updJednotku;
+updJednotku = function(e, dt){ if(e.kind!=="vesnican") return updJednotkuPredFlakanim(e, dt); samiHledaji++; try{ return updJednotkuPredFlakanim(e, dt); }finally{ samiHledaji--; } };
+const updBudovuPredFlakanim = updBudovu;
+updBudovu = function(b, dt){ samiHledaji++; try{ return updBudovuPredFlakanim(b, dt); }finally{ samiHledaji--; } };
+const novyZdrojPredFlakanim = novyZdroj;
+novyZdroj = function(e){
+  const h = G.hraci[e.side];
+  if(!samiHledaji || !h || h.bot) return novyZdrojPredFlakanim(e);
+  const c = e.cilE, stary = e.pametZdroj, odStavby = !!(c && c.druh==="budova"), typ = e.naklad ? e.naklad.typ : (stary ? stary.typ : null);
+  novyZdrojPredFlakanim(e);
+  if(e.stav!=="tez" || !e.cilE) return;
+  const bliz = z => dist(e, z) < PRACE_BLIZKO || !!stary && dist2(stary.x, stary.y, z.x, z.y) < PRACE_BLIZKO;
+  const novy = e.cilE; if(bliz(novy) && (!typ || novy.typ===typ || novy.kind==="pole")) return;
+  /* vybral si moc daleko – zkusí to ještě jednou jen v okolí */
+  const vyber = stejny => { let nej = null, ns = 1e9; for(const z of G.zdroje){ if(z.mrtvy || stejny && typ && z.typ!==typ || !bliz(z)) continue; let n = 0; for(const j of G.jednotky) if(j!==e && !j.mrtvy && j.side===e.side && j.cilE===z) n++; const s = dist(e, z)+n*95; if(s < ns && (!TEREN.pripraven || !TEREN.jeVoda || cestaPoZemi(e.x, e.y, z.x, z.y, e))){ ns = s; nej = z; } } return nej; };
+  const z = vyber(true) || (odStavby ? vyber(false) : null);
+  e.uCile = false; e.slotId = null;
+  if(z){ e.cilE = z; e.pametZdroj = z; e.tezar = true; return; }
+  e.cilE = null; e.pametZdroj = stary; e.tezar = false; e.stav = "stoj";
+  if(e.naklad && e.naklad.ks > 0 && sklad(e.side, e.x, e.y)){ e.stav = "vrat"; e.vratCas = 0; e.skladE = null; return; }   // co má v ruce, ještě odnese
+  if(jeMuj(e.side) && G.cas-flakaciKdy > 12){ flakaciKdy = G.cas; zprava("😴 Vesničané dotěžili a poblízku nic není. Dej jim novou práci!"); }
 };
 /* ============================================================
    v132 – 3D MODELY: mlýn, pole, kostel, mnich, zvěř
@@ -51683,6 +51725,354 @@ body.film #svetOkno>*:not(#platno3d){visibility:hidden!important}
 #film .pop.je{opacity:1;transform:none}#film .pop b{display:block;font-size:clamp(18px,2.3vw,36px);color:#ffe9b0}#film .pop span{font-size:clamp(13px,1.35vw,21px)}
 #film .cara{position:absolute;left:0;right:0;bottom:0;height:4px;background:#fff2}#film .cara i{display:block;height:100%;background:#ffcf5a}
 #film .tl{position:absolute;right:2vw;bottom:1.4vh;display:flex;gap:8px;pointer-events:auto;opacity:.8}#film .tl:hover{opacity:1}#film .tl button{padding:5px 14px;font-size:14px}`; document.head.appendChild(st); }
+/* ============================================================
+   83) PŘÍRODA A VÝBUCHY  (v135)
+
+   vybráno: „Zvířata v krajině, Hory a řeky, Oheň a výbuchy"
+   Všechno je JEN NA POHLED: řeky se dají přebrodit, hory jsou tam, kde byly
+   skály, a zvířátka nikomu nepřekážejí. Pravidla ani síť se nemění.
+   ============================================================ */
+
+/* ---------- A) ŘEKY ----------
+   Řeka hledá cestu od skály (nebo kraje mapy) k moři, obchází vesnice, lesy
+   i doly a trochu se vlní. Kreslí se tak, že se do krajiny vyryje koryto. */
+const REKY_SVETA = [[.235,.53,.325,.49],[.565,.42,.555,.24],[.53,.43,.45,.42],[.19,.18,.19,.28],[.585,.15,.61,.215],[.48,.19,.545,.215],[.69,.275,.735,.335],[.735,.25,.82,.27],[.68,.17,.67,.07],[.27,.74,.31,.72]];
+R3.najdiReku = function(od, jeCil, cena){
+  /* Dijkstra po políčkách; vrátí seznam políček od pramene k ústí */
+  const sl = KRAJ.sl, ra = KRAJ.ra, n = sl*ra, D = new Float64Array(n).fill(1e9), Z = new Int32Array(n).fill(-1), hk = [], hv = [];
+  const dej = (i, v) => { let k = hk.length; hk.push(i); hv.push(v); while(k > 0){ const p = (k-1)>>1; if(hv[p] <= hv[k]) break; [hk[p], hk[k]] = [hk[k], hk[p]]; [hv[p], hv[k]] = [hv[k], hv[p]]; k = p; } };
+  const vem = () => { const i = hk[0], v = hv[0], a = hk.pop(), b = hv.pop(); if(hk.length){ hk[0] = a; hv[0] = b; let k = 0; for(;;){ let c = 2*k+1; if(c >= hk.length) break; if(c+1 < hk.length && hv[c+1] < hv[c]) c++; if(hv[k] <= hv[c]) break; [hk[c], hk[k]] = [hk[k], hk[c]]; [hv[c], hv[k]] = [hv[k], hv[c]]; k = c; } } return [i, v]; };
+  D[od] = 0; dej(od, 0); let konec = -1;
+  while(hk.length){
+    const [i, v] = vem(); if(v > D[i]) continue; if(i !== od && jeCil(i)){ konec = i; break; }
+    const x = i%sl, y = i/sl|0;
+    for(let b = -1; b <= 1; b++) for(let a = -1; a <= 1; a++){ if(!a && !b) continue; const X = x+a, Y = y+b; if(X < 0 || Y < 0 || X >= sl || Y >= ra) continue; const j = Y*sl+X, c = jeCil(j) ? 1 : cena[j]; if(c >= 1e8) continue; const d = v+c*(a && b ? 1.414 : 1); if(d < D[j]){ D[j] = d; Z[j] = i; dej(j, d); } }
+  }
+  if(konec < 0) return null; const r = []; for(let i = konec; i >= 0; i = Z[i]) r.push(i); return r.reverse();
+};
+R3.vyryjReky = function(){
+  const sl = KRAJ.sl, ra = KRAJ.ra, n = sl*ra, B = TEREN.bunky, svet = jeSvetovaMapa(), cena = new Float32Array(n), plno = new Uint8Array(n), reky = [];
+  for(let i = 0; i < n; i++){ const x = i%sl, y = i/sl|0; cena[i] = B[i] === 0 ? 1+Math.pow(Math.abs(sum3(x/38+.2, y/38+.7, 1)-.5)*2, .7)*9 : (B[i] === 2 ? 1e9 : 1); }
+  for(const z of G.zdroje){ const i = klam(z.y/40|0, 0, ra-1)*sl+klam(z.x/40|0, 0, sl-1); if(plno[i]) continue; plno[i] = 1; const x = i%sl; for(const q of [0, -1, 1, -sl, sl]){ const j = i+q; if(j >= 0 && j < n && Math.abs(j%sl-x) < 2 && cena[j] < 1e8) cena[j] += q ? (svet ? 5 : 16) : 40; } }
+  const kruh = (X, Y, r) => { for(let y = Math.max(0, Y-r|0); y <= Math.min(ra-1, Y+r); y++) for(let x = Math.max(0, X-r|0); x <= Math.min(sl-1, X+r); x++) if(Math.hypot(x-X, y-Y) <= r) cena[y*sl+x] = 1e9; };
+  if(!svet) for(const z of ZAKL) if(z) kruh(z.x/40, z.y/40, 10); for(const b of G.budovy) kruh(b.x/40, b.y/40, 3);
+  for(const h of this.hory||[]) for(let y = Math.max(0, h.y-h.R|0); y <= Math.min(ra-1, h.y+h.R); y++) for(let x = Math.max(0, h.x-h.R|0); x <= Math.min(sl-1, h.x+h.R); x++){ const i = y*sl+x; if(KRAJ.hora[i] > 6 && !(h.vod && Math.abs(x-h.sx) < 3 && y >= h.sy) && cena[i] < 1e8) cena[i] += 60; }
+  const blizZ = (x, y) => ZAKL.some(z => z && Math.hypot(z.x/40-x, z.y/40-y) < 13), voda = i => B[i] === 1;
+  const pridej = (od, cil, min, vodopad) => { const c = this.najdiReku(od, cil, cena); if(!c || c.length < min) return false; for(const i of c) for(let b = -4; b <= 4; b++) for(let a = -4; a <= 4; a++){ const j = i+b*sl+a; if(j >= 0 && j < n && cena[j] < 1e8) cena[j] += 14; } reky.push({c, vodopad}); return true; };
+  if(svet){
+    const hledej = (u, v, fn) => { const X = u*sl|0, Y = v*ra|0; for(let r = 0; r < 26; r++) for(let b = -r; b <= r; b++) for(let a = -r; a <= r; a++){ if(Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const x = X+a, y = Y+b; if(x < 1 || y < 1 || x >= sl-1 || y >= ra-1) continue; if(fn(y*sl+x)) return y*sl+x; } return -1; };
+    for(const q of REKY_SVETA){ const a = hledej(q[0], q[1], i => B[i] === 0 && cena[i] < 1e8), b = hledej(q[2], q[3], voda); if(a < 0 || b < 0) continue; const X = b%sl, Y = b/sl|0; pridej(a, i => voda(i) && Math.abs(i%sl-X) < 14 && Math.abs((i/sl|0)-Y) < 14, 8, false); }
+  }else{
+    const kolik = klam(Math.round(n/5000), 1, 5), ze = [];
+    for(let y = 6; y < ra-6; y++) for(let x = 4; x < sl-4; x++){ const i = y*sl+x; if(B[i] === 0 && cena[i] < 1e8 && B[i-sl] === 2 && B[i-2*sl] === 2 && B[i-3*sl] === 2 && B[i-3*sl-1] === 2 && B[i-3*sl+1] === 2 && !blizZ(x, y)) ze.push([hes3(x, y, 21)-Math.min(.6, KRAJ.vys[i-3*sl]*.006), i]); }
+    for(const h of this.hory||[]) if(h.vod) ze.push([-1-h.H*.001, h.sy*sl+h.sx, true]);
+    ze.sort((a, b) => a[0]-b[0]); const pram = []; let p = 0;
+    for(const z of ze){ if(reky.length >= kolik || p > 7) break; const x = z[1]%sl, y = z[1]/sl|0; if(pram.some(q => Math.hypot(q[0]-x, q[1]-y) < 26)) continue; p++; const kraj = i => { const X = i%sl, Y = i/sl|0; return Math.hypot(X-x, Y-y) > 15 && (X === 0 || Y === 0 || X === sl-1 || Y === ra-1); }; if(pridej(z[1], i => voda(i) || B[i] === 0 && kraj(i), 9, z[2] || B[z[1]-3*sl] === 2)) pram.push([x, y]); }
+    /* mapa bez skal: řeka přiteče zvenku a zase odteče (nebo do jezera) */
+    for(let k = 0; k < 6 && reky.length < Math.min(kolik, 2); k++){
+      const s = k%4, h = .16+.68*hes3(k, G.mapa, 5+(G.seed||0)%97), x = s === 0 ? 0 : (s === 1 ? sl-1 : sl*h|0), y = s === 2 ? 0 : (s === 3 ? ra-1 : ra*h|0), i = y*sl+x; if(B[i] !== 0 || cena[i] > 1e8 || blizZ(x, y)) continue;
+      pridej(i, j => { if(voda(j)) return true; const X = j%sl, Y = j/sl|0; return B[j] === 0 && (X === 0 || Y === 0 || X === sl-1 || Y === ra-1) && Math.hypot(X-x, Y-y) > Math.min(sl, ra)*.62; }, 14, false);
+    }
+  }
+  if(!reky.length) return;
+  /* vyhlazení a vyrytí koryta */
+  const br = KRAJ.breh, v = KRAJ.vys, D = new Float32Array(n).fill(99);
+  for(const r of reky){
+    let b = r.c.map(i => [i%sl+.5, (i/sl|0)+.5]); for(let k = 0; k < 3; k++){ const q = [b[0]]; for(let i = 0; i < b.length-1; i++){ const [x, y] = b[i], [X, Y] = b[i+1]; q.push([x*.75+X*.25, y*.75+Y*.25], [x*.25+X*.75, y*.25+Y*.75]); } q.push(b[b.length-1]); b = q; }
+    r.b = b; r.sir = [];
+    b.forEach((p, i) => { const w = .95+.45*Math.min(1, i/b.length*1.6)+.35*(sum3(i*.011, .4, 0)-.5); r.sir.push(w); for(let y = Math.max(0, p[1]-5|0); y <= Math.min(ra-1, p[1]+5); y++) for(let x = Math.max(0, p[0]-5|0); x <= Math.min(sl-1, p[0]+5); x++){ const d = Math.hypot(x+.5-p[0], y+.5-p[1])-w, j = y*sl+x; if(d < D[j]) D[j] = d; } });
+  }
+  for(let i = 0; i < n; i++){
+    if(D[i] > 4 || B[i] === 2 || B[i] === 1 && br[i] < -.6) continue;   // i mělčinu u ústí, ať řeka doteče až do moře
+    let s = D[i]; if(KRAJ.hora && KRAJ.hora[i] > 9) s = Math.max(s, KRAJ.hora[i]/9); if(plno[i]) s = Math.max(s, .55); if(s < br[i]) br[i] = s;
+    v[i] = s < 0 ? -4.2-2.2*hladce(0, 1.1, -s) : Math.min(v[i], -4.0+(v[i]+4.0)*hladce(0, 2.6, s)+.2);
+  }
+  KRAJ.jeVoda = true; this.reky = reky;
+};
+
+/* ---------- B) HORY: na volných místech vyrostou štíty se sněhem, z některých padá vodopád ----------
+   Chodí se po nich normálně, jen se stoupá do kopce. Na mapě světa stojí tam, kde doopravdy jsou. */
+const HORY_SVETA = [[.725,.30,8,150],[.755,.31,8,140],[.695,.285,6,115],[.262,.55,6,120],[.268,.64,6,130],[.272,.74,6,120],[.155,.20,7,115],[.172,.27,7,120],[.508,.205,5,115],[.605,.225,5,110],[.645,.13,6,90],[.60,.50,5,125],[.48,.285,5,95],[.525,.11,5,95],[.72,.20,6,105],[.86,.24,4,105],[.89,.72,5,85],[.565,.70,5,85]];
+R3.zvedniHory = function(){
+  const sl = KRAJ.sl, n = sl*KRAJ.ra, d = KRAJ.tTeren.image.data, z = THREE.DataUtils.fromHalfFloat, B = TEREN.bunky;
+  for(let i = 0; i < n; i++) if(B[i] === 2){ const sk = z(d[i*4+2]); if(sk > 2.2) KRAJ.vys[i] += hladce(2.2, 7.5, sk)*(26+78*sum3((i%sl)/15+.3, (i/sl|0)/15+.6, 1)); }
+  const ra = KRAJ.ra, br = KRAJ.breh, svet = jeSvetovaMapa(), H = this.hory = []; KRAJ.hora = new Uint8Array(n);
+  const volno = (x, y, R) => {
+    if(x < R*.6 || y < R*.8 || x > sl-R*.6 || y > ra-R*.9 || br[(y|0)*sl+(x|0)] < R*.8 || B[(y|0)*sl+(x|0)] !== 0) return false;
+    if(!svet && ZAKL.some(q => q && Math.hypot(q.x/40-x, q.y/40-y) < R+10)) return false; if(H.some(h => Math.hypot(h.x-x, h.y-y) < h.R+R+(svet ? -2 : 4))) return false;
+    if(G.budovy.some(b => Math.hypot(b.x/40-x, b.y/40-y) < R+4)) return false; let c = 0; for(const q of G.zdroje) if(Math.hypot(q.x/40-x, q.y/40-y) < R*.8 && (q.kind !== "strom" || ++c > (svet ? 30 : 3))) return false; return true;
+  };
+  if(svet) for(const q of HORY_SVETA){ let ok = false; for(let r = 0; r < 14 && !ok; r += 2) for(let k = 0; k < 8 && !ok; k++){ const x = q[0]*sl+Math.cos(k*.785)*r, y = q[1]*ra+Math.sin(k*.785)*r; for(const R of [q[2], q[2]-1.5]) if(volno(x, y, R)){ H.push({x, y, R, H: q[3]}); ok = true; break; } } }
+  else{ const kolik = klam(Math.round(n/2100), 2, 9), z0 = (G.seed||0)%911+G.mapa*17; for(let k = 0; k < 500 && H.length < kolik; k++){ const R = 5+3*hes3(k, z0, 33)-(k > 250 ? 1 : 0), x = sl*hes3(k, z0, 31), y = ra*hes3(k, z0, 32); if(volno(x, y, R)) H.push({x, y, R, H: 78+R*7+26*hes3(k, z0, 34)}); } }
+  H.forEach((h, k) => {
+    /* tři vrcholky pohromadě vypadají jako opravdová hora */
+    const vr = [[0, 0, 1, 1]]; for(let i = 0; i < 3; i++){ const a = hes3(k, i, 61)*6.283; vr.push([Math.cos(a)*h.R*.46, Math.sin(a)*h.R*.36-h.R*.06, .56+.2*hes3(k, i, 62), .60]); }
+    h.vod = !svet && k%2 === 0 && h.R >= 5; const pa = h.R*.45, X = h.x|0, Y = h.y|0; if(h.vod){ h.sx = X; h.sy = Math.round(h.y+pa)+1; if(h.sy > ra-5) h.vod = false; }
+    for(let y = Math.max(0, Y-h.R-3|0); y <= Math.min(ra-1, Y+h.R+3); y++) for(let x = Math.max(0, X-h.R-3|0); x <= Math.min(sl-1, X+h.R+3); x++){
+      const i = y*sl+x; if(B[i] === 1) continue; const su = (sum3(x/9+k*.3, y/9, 1)-.5)*.55; let v = 0;
+      for(const q of vr){ const e = Math.hypot(x+.5-h.x-q[0], (y+.5-h.y-q[1])*1.12)/(h.R*q[3])+su; if(e < 1) v = Math.max(v, h.H*q[2]*(Math.pow(1-Math.max(0, e), 1.25)*.86+.14*hladce(0, .35, 1-e))); }
+      if(h.vod && Math.abs(x-h.sx) <= 3){ const dy = y-(h.sy-1), sou = 1-hladce(1.6, 3.4, Math.abs(x-h.sx)); if(dy <= 0 && y >= h.y-1) v = v+(Math.max(v, h.H*.52)-v)*sou; else if(dy > 0) v *= 1-sou; }
+      v *= hladce(.4, 2.6, br[i]); if(v < .5) continue; KRAJ.vys[i] += v; KRAJ.hora[i] = Math.max(KRAJ.hora[i], Math.min(255, v)); const sk = Math.max(z(d[i*4+2]), .95*hladce(15, 40, v)); d[i*4+2] = THREE.DataUtils.toHalfFloat(sk);
+      const bi = BIOMY[BIOM_KL[KRAJ.biom[i]]], snih = bi.pisek ? 0 : hladce(.52, .80, v/h.H+(sum3(x/7, y/7, 2)-.5)*.22+(bi.s > .5 ? .35 : 0)); if(snih > 0) d[i*4+3] = THREE.DataUtils.toHalfFloat(Math.max(z(d[i*4+3]), snih)); const P = KRAJ.puda, m = hladce(12, 34, v), q = 120+snih*118; for(let c = 0; c < 3; c++) P[i*4+c] += (q-P[i*4+c])*m;
+    }
+  });
+  KRAJ.tPuda.needsUpdate = true;
+};
+/* postaví-li někdo dům do svahu, hora se pod ním srovná */
+R3.srovnejZem = function(b){
+  const M = KRAJ.hora, sl = KRAJ.sl; if(!M || BUD[b.kind].zed) return; const X = b.x/40-.5, Y = b.y/40-.5, r = b.vel/80+.7; if(M[klam(Math.round(Y), 0, KRAJ.ra-1)*sl+klam(Math.round(X), 0, sl-1)] < 5) return;
+  const c = vyskaPredMosty.call(this, b.x, b.y), d = KRAJ.tTeren.image.data; for(let y = Math.max(0, Y-r-3|0); y <= Math.min(KRAJ.ra-1, Y+r+3); y++) for(let x = Math.max(0, X-r-3|0); x <= Math.min(sl-1, X+r+3); x++){ const k = 1-hladce(r, r+2.2, Math.max(Math.abs(x-X), Math.abs(y-Y))), i = y*sl+x; if(k <= 0 || KRAJ.breh[i] < .3) continue; KRAJ.vys[i] += (c-KRAJ.vys[i])*k; d[i*4] = THREE.DataUtils.toHalfFloat(KRAJ.vys[i]); }
+  KRAJ.tTeren.needsUpdate = true; b.y3 = undefined;
+};
+const postavKrajinuPredPrirodou = R3.postavKrajinu;
+R3.postavKrajinu = function(){
+  const r = postavKrajinuPredPrirodou.apply(this, arguments);
+  this.reky = []; this.mosty = []; KRAJ.mosty = null; this.vodopady = []; this.hejna = []; this.skoky = []; this.velryby = []; this.tlupy = new Map(); this.vlnyV = []; this.velC = 9; this.hejC = 1;
+  this.hory = []; KRAJ.hora = null;
+  try{
+    this.zvedniHory(); this.vyryjReky(); this.postavMosty();
+    const d = KRAJ.tTeren.image.data, f = THREE.DataUtils.toHalfFloat, n = KRAJ.sl*KRAJ.ra; for(let i = 0; i < n; i++){ d[i*4] = f(KRAJ.vys[i]); d[i*4+1] = f(klam(KRAJ.breh[i], -24, 24)); } KRAJ.tTeren.needsUpdate = true;
+    this.postavVodopady();
+  }catch(e){ this.hlas(e); }
+  return r;
+};
+
+/* ---------- C) MOSTY ---------- */
+const MOST_D = 210, MOST_S = 58;
+R3.postavMosty = function(){
+  const sl = KRAJ.sl, ra = KRAJ.ra, B = TEREN.bunky; KRAJ.mosty = new Uint8Array(sl*ra);
+  for(const r of this.reky){
+    const b = r.b; let posl = -999;
+    for(let i = 40; i < b.length-40; i++){
+      if(i-posl < (jeSvetovaMapa() ? 210 : 150) || this.mosty.length > 40) continue;
+      const a = Math.atan2(b[i+14][0]-b[i-14][0], b[i+14][1]-b[i-14][1]), kx = Math.cos(a), kz = -Math.sin(a), X = b[i][0]*40, Z = b[i][1]*40; let ok = r.sir[i] < 1.75;
+      for(const q of [-3.4, -2.8, 2.8, 3.4]){ const x = X/40+kx*q|0, y = Z/40+kz*q|0, j = y*sl+x; if(x < 2 || y < 2 || x > sl-3 || y > ra-3 || B[j] !== 0 || KRAJ.breh[j] < .6) ok = false; }
+      if(!ok) continue; const ob = z => Math.abs((z.x-X)*kx+(z.y-Z)*kz) < 150 && Math.abs((z.x-X)*kz-(z.y-Z)*kx) < 62; if(G.zdroje.some(z => Math.abs(z.x-X) < 170 && ob(z)) || G.budovy.some(z => Math.hypot(z.x-X, z.y-Z) < 200)) continue;
+      const m = {x: X, z: Z, kx, kz, yaw: Math.atan2(-kz, kx), y: 0, cas: 0, zakryt: false}; m.y1 = vyskaPredMosty.call(this, X-kx*MOST_D*.5, Z-kz*MOST_D*.5); m.y2 = vyskaPredMosty.call(this, X+kx*MOST_D*.5, Z+kz*MOST_D*.5); if(Math.abs(m.y1-m.y2) > 9) continue; m.y = (m.y1+m.y2)/2;
+      this.mosty.push(m); posl = i; const c = this.mosty.length;
+      for(let y = (Z-130)/40|0; y <= (Z+130)/40; y++) for(let x = (X-130)/40|0; x <= (X+130)/40; x++) if(x >= 0 && y >= 0 && x < sl && y < ra) KRAJ.mosty[y*sl+x] = c;
+    }
+  }
+};
+/* po mostě se chodí nahoře */
+const vyskaPredMosty = R3.vyska;
+R3.vyska = function(x, z){
+  const h = vyskaPredMosty.call(this, x, z), M = KRAJ.mosty; if(!M) return h;
+  const c = M[klam(z/40|0, 0, KRAJ.ra-1)*KRAJ.sl+klam(x/40|0, 0, KRAJ.sl-1)]; if(!c) return h; const m = this.mosty[c-1]; if(!m || m.zakryt) return h;
+  const u = ((x-m.x)*m.kx+(z-m.z)*m.kz)/(MOST_D*.5), w = (x-m.x)*m.kz-(z-m.z)*m.kx; if(Math.abs(u) > 1 || Math.abs(w) > MOST_S*.5) return h;
+  return Math.max(h, m.y+3+17*(1-u*u));
+};
+function modelMostu(){
+  /* kamenný oblouk s dřevěnou podlahou a zábradlím, počátek uprostřed, vede ve směru X */
+  const t = new Tvar(), N = 15, y = u => 17*(1-u*u); t.vnut = {od: -1};
+  for(let i = 0; i < N; i++){ const u = -1+(i+.5)*2/N, a = -Math.atan(-2*17*u/(MOST_D*.5)); t.box(u*MOST_D*.5, y(u)-1.2, 0, MOST_D/N+1.4, 3, MOST_S-6, i%2 ? "#a9794a" : "#9a6c40", {rz: -a, ao: .1}); }
+  for(const s of [-1, 1]){
+    for(let i = 0; i < N; i++){ const u = -1+(i+.5)*2/N, a = -Math.atan(-2*17*u/(MOST_D*.5)), dno = Math.min(y(u)-2, Math.max(-16, -16+27*(1-Math.pow(Math.abs(u)/.62, 2)))); t.box(u*MOST_D*.5, dno, s*(MOST_S*.5-3), MOST_D/N+.6, y(u)+5-dno, 6.5, i%2 ? "#b3aa9a" : "#a69d8d", {ao: .28}); t.box(u*MOST_D*.5, y(u)+5, s*(MOST_S*.5-3), MOST_D/N+1.2, 2.6, 9, "#c4bcab", {rz: -a, ao: .1}); }
+    for(const k of [-1, 1]){ t.box(k*(MOST_D*.5-3), -8, s*(MOST_S*.5-3), 12, 26, 12, "#968d7e", {ao: .3}); t.koule(k*(MOST_D*.5-3), 21, s*(MOST_S*.5-3), 5, 5, 5, "#c4bcab"); }
+  }
+  const g = t.hotovo(); g.userData = {kominy: [], pochodne: [], svetla: [], ohne: []}; return g;
+}
+R3.kresliMosty = function(){
+  if(!this.mosty || !this.mosty.length) return; let D = this.davky.Bmost; if(!D){ this.davkaB("cici", "domek", true); D = this.davky.Bmost = new Davka(modelMostu(), this.matB, {kap: 8}); D.zacni(); }
+  for(const m of this.mosty){
+    if(!this.videt(m.x, m.z, 150) || MLHA.zap && MLHA.znam && !MLHA.znamBod(m.x, m.z)) continue;
+    if(this.cas > m.cas){ m.cas = this.cas+1; m.zakryt = G.budovy.some(b => Math.hypot(b.x-m.x, b.y-m.z) < 85+b.r); } if(m.zakryt) continue;
+    this.pis(D, m.x, m.y+2, m.z, 1, m.yaw, 1, 0, 0, BILA3, 0, 0, .5, 0, 0);
+  }
+};
+
+/* ---------- D) VODOPÁDY ---------- */
+R3.postavVodopady = function(){
+  if(this.vodUzel){ this.scena.remove(this.vodUzel); this.vodUzel.geometry.dispose(); this.vodUzel = null; }
+  const T = THREE, sl = KRAJ.sl, d = KRAJ.tTeren.image.data, p = [], uv = [], ix = [], NX = 4, NZ = 20;
+  /* výška skály přesně jako na kartě – i s hrbolky */
+  const sk = (x, z) => { const i = klam(z/40|0, 0, KRAJ.ra-1)*sl+klam(x/40|0, 0, sl-1); return vyskaPredMosty.call(this, x, z)+hladce(1, 2.4, T.DataUtils.fromHalfFloat(d[i*4+2]))*(sum3(x*.0061, z*.0061, 2)-.5)*30; };
+  for(const r of this.reky){
+    if(!r.vodopad) continue; const X = r.b[0][0]*40, Z0 = r.b[0][1]*40-104, Z1 = r.b[0][1]*40+14, L = Z1-Z0, S = 46, Y = [];
+    for(let k = 0; k <= NZ; k++){ const z = Z0+L*k/NZ; let y = -99; for(const q of [-.5, -.2, .2, .5]) y = Math.max(y, sk(X+q*S, z)); Y.push(y+3.5); } for(let k = NZ-1; k >= 0; k--) Y[k] = Math.max(Y[k], Y[k+1]); Y[NZ] = HLADINA+.8; Y[NZ-1] = Math.min(Y[NZ-1], HLADINA+9); if(Y[0] < 22) continue;
+    let s = 0; const z0 = p.length/3; for(let k = 0; k <= NZ; k++){ if(k) s += Math.hypot(L/NZ, Y[k]-Y[k-1]); for(let i = 0; i <= NX; i++){ const q = i/NX-.5; p.push(X+q*S*(1+.35*k/NZ), Y[k]-Math.abs(q)*5, Z0+L*k/NZ); uv.push(i/NX, s); } }
+    for(let k = 0; k < NZ; k++) for(let i = 0; i < NX; i++){ const a = z0+k*(NX+1)+i; ix.push(a, a+NX+1, a+1, a+1, a+NX+1, a+NX+2); }
+    this.vodopady.push({x: X, z: Z1-10, c: 0, vys: Y[0]});
+  }
+  if(!p.length) return;
+  if(!this.uFx){ this._vodCeka = true; return; }
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute("uv", new T.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(ix);
+  if(!this.matVod) this.matVod = new T.ShaderMaterial({uniforms: this.uFx, transparent: true, depthWrite: false, side: T.DoubleSide,
+    vertexShader: `varying vec2 vU; varying vec3 vP; void main(){ vU = uv; vP = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vU; varying vec3 vP; uniform sampler2D tSum; uniform float uCas; uniform vec3 uSvit; uniform sampler2D tOkno; uniform vec4 uOkno;
+      void main(){ vec4 ok = texture2D(tOkno, (vP.xz-uOkno.xy)*uOkno.zw); if(ok.r < 0.02) discard;
+        float t = uCas; float a = texture2D(tSum, vec2(vU.x*0.62, vU.y*0.0016 - t*0.17)).r, b = texture2D(tSum, vec2(vU.x*1.10+0.3, vU.y*0.0030 - t*0.29)).g;
+        float w = smoothstep(0.34, 0.62, a*0.6+b*0.5), kr = smoothstep(0.0, 0.16, vU.x+(b-0.5)*0.16)*smoothstep(0.0, 0.16, 1.0-vU.x+(a-0.5)*0.16);
+        vec3 c = mix(vec3(0.36, 0.70, 0.82), vec3(0.96, 0.99, 1.0), w)*uSvit; gl_FragColor = vec4(c*mix(0.32, 1.0, smoothstep(0.3, 0.9, ok.r)), kr*(0.72+0.28*w)); }`});
+  const u = this.vodUzel = new T.Mesh(g, this.matVod); u.frustumCulled = false; u.renderOrder = 1.5; u.matrixAutoUpdate = false; this.scena.add(u);
+};
+const postavEfektyPredPrirodou = R3.postavEfekty;
+R3.postavEfekty = function(){ const r = postavEfektyPredPrirodou.call(this); if(this._vodCeka){ this._vodCeka = false; this.vodopady = []; this.postavVodopady(); } return r; };
+
+/* ============================================================
+   E) ZVÍŘATA
+   ============================================================ */
+function modelZvirete3(t, k){
+  const W = "#ffffff", TY = {tym: 1};
+  if(k === "ptak" || k === "dravec"){
+    const v = k === "dravec"; t.koule(0, 0, 0, 5, 4.6, 12, W, TY); t.koule(0, 2.6, 12, 4.2, 4.2, 5, v ? "#f4efe4" : W, v ? {} : TY); t.val(0, 2, 15.5, 1.7, 6, "#f5a02c", {rx: Math.PI/2, r2: .3, seg: 6});
+    for(const s of [-1, 1]){ t.koule(s*3, 4, 14, .9, 1.1, .9, "#17121a", {ao: 0}); const a = {typ: 38, faz: s, piv: [s*3, 1.5, 0], tym: 1, ao: .05}, b = Object.assign({}, a, {typ: 39}); t.koule(s*10, 1.5, 0, 8.5, 1.3, v ? 7.4 : 5.6, W, a); t.koule(s*24, 1.5, -2, 9.5, 1, v ? 6.2 : 4.2, W, b); t.koule(s*31, 1.5, -3.6, 5, .9, 2.8, "#3a3f48", {typ: 39, faz: s, piv: [s*3, 1.5, 0], ao: 0}); }
+    t.koule(0, .6, -14, 4.6, .9, 5.4, W, TY);
+  }else if(k === "motyl"){
+    t.koule(0, 0, 0, 1.2, 1.2, 6, "#3a2c22"); for(const s of [-1, 1]){ const a = {typ: 38, faz: s*1.7, piv: [0, 0, 0], tym: 1, ao: 0}; t.koule(s*6.5, 0, 3.4, 6.4, .5, 5.2, W, a); t.koule(s*5, 0, -4, 4.8, .5, 4.2, W, a); t.koule(s*8, .4, 4, 2, .5, 1.8, "#fff6c8", {typ: 38, faz: s*1.7, piv: [0, 0, 0], ao: 0}); }
+  }else if(k === "ryba"){
+    t.koule(0, 0, 0, 3.6, 5.6, 12, W, TY); t.koule(0, -2.4, 1, 3, 3.4, 10, "#fdf6e6"); t.geo(hranate(new THREE.ConeGeometry(1, 1, 4)), W, {tym: 1, z: -14, sx: 1.1, sy: 9, sz: 6.5, rx: -Math.PI/2, typ: 5, piv: [0, 0, -9]}); t.koule(0, 6, -1, .8, 3.4, 4.6, W, TY); for(const s of [-1, 1]) t.koule(s*3, 1, 8, 1, 1.4, 1.4, "#17121a", {ao: 0});
+  }else if(k === "delfin"){
+    const S = "#6f8fae", B = "#eaf1f6"; t.koule(0, 0, 0, 9, 10, 29, S); t.koule(0, -3.4, 3, 7.4, 7.4, 24, B); t.koule(0, 0, 24, 7, 7.6, 11, S); t.koule(0, -1.8, 35, 3, 2.7, 8, S); t.koule(0, 13, -3, 1.4, 8, 6.5, S, {rx: -.5}); for(const s of [-1, 1]){ t.koule(s*10, -5, 9, 7, 1.4, 4, S, {rz: -s*.5}); t.koule(s*6, 2, 26, 1.2, 1.5, 1.5, "#17121a", {ao: 0}); t.koule(s*7, 0, -35, 8.5, 1.4, 4.6, S, {ry: s*.5, typ: 40, piv: [0, 0, -24]}); } t.koule(0, 0, -27, 4, 4.4, 9, S, {typ: 40, piv: [0, 0, -22]});
+  }else if(k === "velryba"){
+    const S = "#5b83a8", B = "#e6eff4"; t.koule(0, 0, 0, 30, 27, 78, S); for(let i = 0; i < 7; i++) t.koule((i%3-1)*9, 25.5-Math.abs(i%3-1)*2, 34-i*13, 2.6, 1.6, 3.4, "#a9c4d8", {ao: 0}); t.koule(0, -9, 14, 27, 21, 66, B); t.koule(0, 3, 44, 27, 22, 38, S); for(let i = -2; i <= 2; i++) t.koule(i*7.5, -15, 40, 1.6, 10, 34, "#b9c8d2", {ao: 0}); t.koule(0, 27, -26, 3, 6, 12, S, {rx: -.4});
+    for(const s of [-1, 1]){ t.koule(s*35, -12, 18, 22, 3.4, 9, S, {rz: -s*.45, ry: s*.5}); t.koule(s*25, 1, 52, 2.6, 3.2, 3, "#17121a", {ao: 0}); t.koule(s*24.6, 4, 52, 3, 1.4, 5, B, {ao: 0}); t.koule(s*21, 1, -104, 23, 3.4, 10, S, {ry: s*.45, typ: 40, piv: [0, 0, -72]}); } t.koule(0, 0, -78, 11, 10, 26, S, {typ: 40, piv: [0, 0, -66]});
+  }else if(k === "zajic"){
+    t.koule(0, 13, -2, 9, 9.6, 13, W, TY); t.koule(0, 21, 11, 7.2, 7.4, 8, W, TY); t.koule(0, 13, -15, 4.4, 4.4, 4.4, "#fffaf0"); for(const s of [-1, 1]){ t.koule(s*3.4, 34, 7, 2.2, 10, 1.6, W, {tym: 1, rx: -.25, rz: -s*.14}); t.koule(s*3.4, 34, 8.2, 1.2, 7.4, .8, "#f2b3b0", {rx: -.25, rz: -s*.14, ao: 0}); t.koule(s*5, 23, 15.5, 1.5, 1.9, 1.3, "#17121a", {ao: 0}); t.koule(s*6, 4.5, -8, 3.6, 4.6, 7.4, W, {tym: 1, typ: 1, piv: [s*6, 9, -6]}); t.koule(s*4, 4, 8, 2.6, 5, 3, W, {tym: 1, typ: 2, piv: [s*4, 9, 7]}); } t.koule(0, 19.6, 18.6, 1.5, 1.2, 1, "#e58a94", {ao: 0});
+  }
+}
+const zvire3DPredPtaky = zvire3D;
+zvire3D = function(t, k){ return ["ptak","dravec","motyl","ryba","delfin","velryba","zajic"].includes(k) ? modelZvirete3(t, k) : zvire3DPredPtaky(t, k); };
+const znamM = (x, z) => x > 0 && z > 0 && x < SVET_W && z < SVET_H && (!MLHA.zap || !MLHA.znam || MLHA.znamBod(x, z));
+const vidimM = (x, z) => x > 0 && z > 0 && x < SVET_W && z < SVET_H && (!MLHA.zap || !MLHA.znam || MLHA.vidimBod(x, z));
+/* letí / plave: natočení, mávání, náklon nosu */
+R3.pisZv = function(k, x, y, z, m, yaw, kf, mava, nos, barva, sem){ this.pis(this.davkaZvire(k, true), x, y, z, m, yaw, kf, mava, 0, barva||BILA3, 0, 0, sem||.3, 600, nos||0); };
+const PTACI_B = {racek: ["#ffffff"], cerny: ["#3b3f4c"], holub: ["#c9d2de","#aab6c8"], papousek: ["#ff4d4d","#2fb36b","#3d8bff","#ffc530"], dravec: ["#6e4a2c"], husa: ["#eef3f7"]};
+
+R3.kresliHejna = function(dt){
+  const H = this.hejna, sirka = this.x1-this.x0, vys = this.z1-this.z0; this.hejC -= dt;
+  if(this.hejC <= 0 && H.length < (urKval() >= 2 ? 3 : 1) && this.noc < .7 && this.poc.dest < .4){
+    this.hejC = 5+Math.random()*9; const cx = (this.x0+this.x1)/2+(Math.random()-.5)*sirka*.6, cz = (this.z0+this.z1)/2+(Math.random()-.5)*vys*.6, b = this.biomV(cx, cz), more = this.brehV(cx, cz) < 3, a = Math.random()*6.283, R = Math.hypot(sirka, vys)*.5+260;
+    const d = b.s > .5 ? "husa" : (more ? "racek" : (b === BIOMY.dzungle ? "papousek" : (b.pisek || b === BIOMY.poust || b === BIOMY.kanon || b === BIOMY.rokle || b === BIOMY.hory || Math.random() < .18 ? "dravec" : (Math.random() < .5 ? "holub" : "cerny")))), n = d === "dravec" ? 1+(Math.random()*2|0) : 5+(Math.random()*5|0);
+    H.push({d, x: cx-Math.sin(a)*R, z: cz-Math.cos(a)*R, a, za: (Math.random()-.5)*.05, t: 0, y: d === "dravec" ? 175 : 120+Math.random()*45, v: d === "dravec" ? 55 : 88+Math.random()*30, R, p: Array.from({length: n}, (_, i) => { const s = i%2 ? 1 : -1, q = (i+1)>>1; return {x: s*q*27+(Math.random()-.5)*9, z: -q*23+(Math.random()-.5)*9, y: (Math.random()-.5)*14, f: Math.random()*6, c: rgb3(PTACI_B[d][i%PTACI_B[d].length])}; })});
+  }
+  for(let i = H.length-1; i >= 0; i--){
+    const h = H[i]; h.t += dt; h.a += h.za*dt*(h.d === "dravec" ? 7 : 1); h.x += Math.sin(h.a)*h.v*dt; h.z += Math.cos(h.a)*h.v*dt; const S = Math.sin(h.a), C = Math.cos(h.a);
+    if(h.t > 8 && Math.hypot(h.x-(this.x0+this.x1)/2, h.z-(this.z0+this.z1)/2) > h.R+240 || h.t > 90){ H.splice(i, 1); continue; }
+    for(const p of h.p){ const x = h.x+C*p.x+S*p.z, z = h.z-S*p.x+C*p.z; if(!this.videt(x, z, 190) || !znamM(x, z)) continue; const klouz = h.d === "dravec" ? Math.max(0, Math.sin(h.t*.6+p.f)-.55)*2 : (Math.sin(h.t*.9+p.f) > .72 ? .12 : 1); p.f += dt*(h.d === "dravec" ? 5 : 10); this.pisZv(h.d === "dravec" ? "dravec" : "ptak", x, h.y+p.y+Math.sin(h.t*1.3+p.f*.1)*5+Math.max(0, vyskaPredMosty.call(this, x, z)*.5), z, h.d === "dravec" ? .95 : .52, h.a, p.f, klouz, 0, p.c, .3); }
+  }
+};
+/* motýli nad loukami – jen zblízka, ve dne a bez deště */
+R3.kresliMotyly = function(){
+  if(G.zoom < .95 || this.noc > .35 || this.poc.dest > .3 || urKval() < 2) return; const k = 300, t = this.cas;
+  for(let cz = Math.floor(this.z0/k); cz*k < this.z1; cz++) for(let cx = Math.floor(this.x0/k); cx*k < this.x1; cx++){
+    const h = hes3(cx, cz, 41); if(h > .5) continue; const X = (cx+hes3(cx, cz, 42))*k, Z = (cz+hes3(cx, cz, 43))*k; if(this.biomV(X, Z).t < .8 || this.biomV(X, Z).s > .1 || this.brehV(X, Z) < 2 || !vidimM(X, Z)) continue;
+    for(let i = 0; i < 2; i++){ const f = h*40+i*2.7, x = X+Math.sin(t*.55+f)*46+Math.sin(t*1.7+f*3)*12, z = Z+Math.cos(t*.43+f*2)*38, dx = Math.cos(t*.55+f)*25+Math.cos(t*1.7+f*3)*20, dz = -Math.sin(t*.43+f*2)*16; if(this.videt(x, z, 20)) this.pisZv("motyl", x, vyskaPredMosty.call(this, x, z)+20+9*Math.sin(t*2.3+f), z, .55, Math.atan2(dx, dz), t*15+f, 1, 0, rgb3(["#ffb02e","#ff7ab8","#7fc8ff","#fff27a"][(h*97+i|0)%4]), .3); }
+  }
+};
+/* ryby vyskakují, delfíni plavou v hejnu, občas se vynoří velryba a stříkne */
+R3.cak = function(x, z, m){ for(let i = 0; i < (urKval() >= 2 ? 9 : 4)*m; i++){ const a = Math.random()*6.283, s = (10+Math.random()*26)*m; this.cast(x, HLADINA+2, z, Math.cos(a)*s, (38+Math.random()*48)*Math.sqrt(m), Math.sin(a)*s, 5+4*m, "#eef8ff", .65, 0, {gr: 150}); } this.brazdy.push({x, z, v: 15*m, t: 0, ot: 0}); };
+R3.kresliMore = function(dt){
+  if(!KRAJ.jeVoda || !this.vodaVid) return; const S = this.skoky; this.rybC = (this.rybC||1)-dt; this.velC -= dt;
+  const misto = (hl) => { for(let i = 0; i < 7; i++){ const x = this.x0+Math.random()*(this.x1-this.x0), z = this.z0+Math.random()*(this.z1-this.z0); if(x > 60 && z > 60 && x < SVET_W-60 && z < SVET_H-60 && this.brehV(x, z) < -hl && TEREN.voda(x, z) && this.videt(x, z, 0) && vidimM(x, z)) return [x, z]; } return null; };
+  if(this.rybC <= 0 && G.zoom > .55){ this.rybC = .9+Math.random()*2.6; const m = misto(1.6); if(m) S.push({k: "ryba", x: m[0], z: m[1], a: Math.random()*6.283, t: 0, d: .85+Math.random()*.3, h: 26+Math.random()*16, v: 46, m: .62+Math.random()*.4, c: rgb3(["#f59a3c","#8fb4d8","#e8606a","#a8c36a"][Math.random()*4|0]), n: 1}); }
+  if(this.velC <= 0){
+    this.velC = 14+Math.random()*16; const vel = misto(7.5), m = vel || misto(4);
+    if(vel && Math.random() < .5 && this.velryby.length < 1) this.velryby.push({x: m[0], z: m[1], a: Math.random()*6.283, t: 0, c: 0});
+    else if(m){ const a = Math.random()*6.283, n = 2+(Math.random()*3|0); for(let i = 0; i < n; i++) S.push({k: "delfin", x: m[0]+Math.cos(a)*(i-1)*38+Math.random()*14, z: m[1]-Math.sin(a)*(i-1)*38, a, t: -i*.34, d: 1.25, h: 44, v: 118, m: .85, n: 3+(Math.random()*2|0)}); }
+  }
+  for(let i = S.length-1; i >= 0; i--){
+    const s = S[i]; const p = s.t; s.t += dt; if(s.t < 0) continue; if(p <= 0) this.cak(s.x, s.z, s.k === "ryba" ? .6 : 1.2);
+    if(s.t >= s.d){ this.cak(s.x, s.z, s.k === "ryba" ? .7 : 1.4); const pau = .5; s.x += Math.sin(s.a)*s.v*pau; s.z += Math.cos(s.a)*s.v*pau; if(--s.n <= 0 || !TEREN.voda(s.x+Math.sin(s.a)*150, s.z+Math.cos(s.a)*150)){ S.splice(i, 1); continue; } s.t = -pau; continue; }
+    const k = s.t/s.d; s.x += Math.sin(s.a)*s.v*dt; s.z += Math.cos(s.a)*s.v*dt; if(!vidimM(s.x, s.z)) continue; this.pisZv(s.k, s.x, HLADINA-9+(s.h+9)*4*k*(1-k), s.z, s.m, s.a, this.cas*17, 1, -Math.cos(k*3.1416)*.95, s.c, .3);
+  }
+  for(let i = this.velryby.length-1; i >= 0; i--){
+    const w = this.velryby[i]; w.t += dt; if(w.t > 15){ this.velryby.splice(i, 1); continue; } w.x += Math.sin(w.a)*17*dt; w.z += Math.cos(w.a)*17*dt; if(!TEREN.voda(w.x+Math.sin(w.a)*130, w.z+Math.cos(w.a)*130)) w.a += dt*.6;
+    if(!this.videt(w.x, w.z, 160) || !vidimM(w.x, w.z)) continue; const vy = hladce(0, 3.5, w.t), po = hladce(10, 15, w.t), y = HLADINA-52+vy*42-po*44, nos = -.16*(1-vy)+po*.62; this.pisZv("velryba", w.x, y, w.z, .95, w.a, w.t*2.2, .5+po, nos, BILA3, .3);
+    w.c -= dt; if(w.t > 3.2 && w.t < 9 && w.c <= 0){ w.c = Math.sin(w.t*1.25) > .15 ? .035 : .1; if(Math.sin(w.t*1.25) > .15) for(let q = 0; q < 2; q++) this.cast(w.x+Math.sin(w.a)*38, y+28, w.z+Math.cos(w.a)*38, (Math.random()-.5)*34, 105+Math.random()*50, (Math.random()-.5)*34, 8+Math.random()*7, "#f3fbff", 1.1, 0, {gr: 135, ro: 1.5, a: .85}); }
+    if(vy > .5 && po < .8 && Math.random() < dt*9) this.brazdy.push({x: w.x+(Math.random()-.5)*50, z: w.z+(Math.random()-.5)*50, v: 34, t: .1, ot: 0}); if(w.t > 12.5 && !w.cak){ w.cak = 1; this.cak(w.x-Math.sin(w.a)*60, w.z-Math.cos(w.a)*60, 2.4); }
+  }
+};
+/* zajíci na louce a tučňáci u ledového moře: bydlí pořád na stejném místě a před vojákem utečou */
+R3.kresliTlupy = function(dt, jem){
+  if(G.zoom < .5 || urKval() < 1) return; const K = 430, M = this.tlupy; if(M.size > 260) M.clear(); let bl = 6;
+  for(let cz = Math.max(0, Math.floor(this.z0/K)); cz*K < Math.min(SVET_H, this.z1); cz++) for(let cx = Math.max(0, Math.floor(this.x0/K)); cx*K < Math.min(SVET_W, this.x1); cx++){
+    const kl = cx+"_"+cz; let g = M.get(kl);
+    if(g === undefined){
+      const x = (cx+.15+.7*hes3(cx, cz, 51))*K, z = (cz+.15+.7*hes3(cx, cz, 52))*K, h = hes3(cx, cz, 53), i = klam(z/40|0, 0, KRAJ.ra-1)*KRAJ.sl+klam(x/40|0, 0, KRAJ.sl-1), br = KRAJ.breh[i], b = this.biomV(x, z), sn = KRAJ.snih[i] > .5; g = null;
+      const k = TEREN.bunky[i] !== 0 || br < 1.2 || KRAJ.hora && KRAJ.hora[i] > 14 || OKNO.spina[i] > 60 ? null : (sn ? (br < 9 && h < .8 || h < .16 ? "tucnak" : (h > .8 ? "zajic" : null)) : (b.t > .55 && h < .40 ? "zajic" : null));
+      if(k) g = {k, x, z, p: Array.from({length: k === "tucnak" ? 4+(h*20|0)%4 : 1+(h*31|0)%3}, (_, q) => { const a = q*2.4, r = q ? 14+q*7 : 0; return {x: x+Math.cos(a)*r, z: z+Math.sin(a)*r, tx: null, c: hes3(q, cx, cz)*4, yaw: a, kf: 0, ch: 0, m: k === "tucnak" ? .30+.05*(q%3) : .42, c3: rgb3(sn ? "#ffffff" : ["#b98d62","#9b8b7c","#d8c3a0"][(h*50+q|0)%3])}; })};
+      M.set(kl, g);
+    }
+    if(!g || !vidimM(g.x, g.z)) continue;
+    if((this.snimekC+cx*7+cz*3)%14 === 0){ g.strach = null; for(const u of this.vidJ) if(Math.abs(u.x-g.x) < 130 && Math.abs(u.y-g.z) < 130){ g.strach = u; break; } g.dum = OKNO.spina[klam(g.z/40|0, 0, KRAJ.ra-1)*KRAJ.sl+klam(g.x/40|0, 0, KRAJ.sl-1)] > 60; } if(g.dum) continue;
+    for(const s of g.p){
+      const uz = g.k === "zajic", u = g.strach; if(u && uz && Math.hypot(u.x-s.x, u.y-s.z) < 95){ const a = Math.atan2(s.x-u.x, s.z-u.y); s.tx = s.x+Math.sin(a)*70; s.tz = s.z+Math.cos(a)*70; s.uteka = 1; }
+      s.c -= dt; if(s.c <= 0){ s.c = 1.5+Math.random()*4.5; s.uteka = 0; if(Math.random() < .6){ const a = Math.random()*6.283, r = 12+Math.random()*44; s.tx = g.x+Math.cos(a)*r; s.tz = g.z+Math.sin(a)*r; } else s.tx = null; }
+      let jde = 0; if(s.tx !== null){ const dx = s.tx-s.x, dz = s.tz-s.z, d = Math.hypot(dx, dz), v = Math.min(d, (uz ? (s.uteka ? 120 : 34) : 11)*dt), X = s.x+dx/(d||1)*v, Z = s.z+dz/(d||1)*v; if(d > 2 && this.brehV(X, Z) > .6 && TEREN.bunky[klam(Z/40|0, 0, KRAJ.ra-1)*KRAJ.sl+klam(X/40|0, 0, KRAJ.sl-1)] === 0){ s.x = X; s.z = Z; s.kf += v*(uz ? .16 : .55); s.yaw = uhelK(s.yaw, Math.atan2(dx, dz), Math.min(1, dt*8)); jde = 1; } else s.tx = null; }
+      s.ch += (jde-s.ch)*Math.min(1, dt*8); if(!this.videt(s.x, s.z, 20)) continue; const y = this.vyska(s.x, s.z);
+      this.pis(this.davkaZvire(g.k, jem), s.x, y+(uz ? Math.abs(Math.sin(s.kf))*9*s.ch : 0), s.z, s.m, s.yaw, uz ? s.kf*2 : s.kf, s.ch, 0, uz ? s.c3 : BILA3, 0, 0, s.m, 0, 0); this.dek.dej(s.x, 0, s.z, 13, 0, 0, 0, .28, 0, 1);
+    }
+  }
+};
+
+/* ============================================================
+   F) OHEŇ A VÝBUCHY
+   ============================================================ */
+R3.vybuch = function(x, y, z, r, bezZeme){
+  if(!this.videt(x, z, 120)) return; const n = urKval() >= 2 ? 1 : .5, R = r;
+  this.cast(x, y, z, 0, 0, 0, R*4.2, "#fff0b8", .13, 1); this.cast(x, y, z, 0, 0, 0, R*3, "#ff9a35", .34, 1, {ro: .4});
+  for(let i = 0; i < 11*n; i++){ const a = Math.random()*6.283, s = R*(.5+Math.random()*1.5); this.cast(x+Math.cos(a)*R*.2, y+Math.random()*R*.3, z+Math.sin(a)*R*.2, Math.cos(a)*s, R*(.5+Math.random()*1.7), Math.sin(a)*s, R*(.75+Math.random()*.6), i%3 ? "#ff7a22" : "#ffd060", .28+Math.random()*.34, 1, {od: 2.4, ro: .7}); }
+  for(let i = 0; i < 10*n; i++){ const a = Math.random()*6.283, s = R*(.3+Math.random()*.8); this.cast(x+Math.cos(a)*R*.3, y+R*.2, z+Math.sin(a)*R*.3, Math.cos(a)*s+6, 22+Math.random()*R*1.1, Math.sin(a)*s, R*(.8+Math.random()*.6), i%3 ? "#4b4642" : "#7a716a", 1.1+Math.random()*1.2, 0, {ro: 1.5, a: .72, od: 1.3}); }
+  const h = Math.max(HLADINA, this.vyska(x, z)); for(let i = 0; i < 13*n; i++){ const a = Math.random()*6.283, s = 60+Math.random()*R*3.4; this.cast(x, y+4, z, Math.cos(a)*s, 80+Math.random()*150, Math.sin(a)*s, 6+Math.random()*9, "#ffb84a", .35+Math.random()*.5, 4, {gr: 330}); }
+  if(!bezZeme){ this.vlnyV.push({x, z, t: 0, r: R*4.6}); if(!TEREN.voda(x, z)) this.vlnyV.push({x, z, t: 0, r: R*2.6, spal: 1}); for(let i = 0; i < 8*n; i++){ const a = Math.random()*6.283, s = 60+Math.random()*110; this.cast(x, h+6, z, Math.cos(a)*s, 90+Math.random()*130, Math.sin(a)*s, 3+Math.random()*4, i%2 ? "#5b5148" : "#8b7a63", 1, 2, {gr: 340, pad: h+2, to: 9}); } }
+  this.otres = Math.max(this.otres||0, klam(R/70, .15, .9)*klam(G.zoom, .5, 1.2));
+};
+const dopadPredVybuchem = R3.dopad;
+R3.dopad = function(s){
+  const r = dopadPredVybuchem.call(this, s), v = s.r3; if(!v || !v.druh || !this.videt(v.px, v.pz, 60)) return r;
+  const more = TEREN.voda(v.px, v.pz), lod = s.cil && JED[s.cil.kind] && JED[s.cil.kind].lod; if(more && !lod){ this.cak(v.px, v.pz, 2); return r; }
+  this.vybuch(v.px, Math.max(v.py, HLADINA+8), v.pz, v.druh === 1 ? 24 : 34, more); return r;
+};
+/* výšleh z děla: plamen a kouř ve směru výstřelu */
+const kresliStrelyPredVyslehem = R3.kresliStrely;
+R3.kresliStrely = function(dt){
+  const nove = this._nov||(this._nov = []); nove.length = 0; for(const s of G.strely) if(!s.r3) nove.push(s); const r = kresliStrelyPredVyslehem.call(this, dt);
+  for(const s of nove){ const v = s.r3; if(!v || !v.druh || !this.videt(v.x0, v.z0, 60)) continue; const a = Math.atan2(s.cil.x-v.x0, s.cil.y-v.z0), S = Math.sin(a), C = Math.cos(a);
+    if(v.druh === 1){ const m = 30, X = v.x0+S*m, Z = v.z0+C*m; this.cast(X, v.h0, Z, 0, 0, 0, 95, "#ffe2a0", .10, 1); for(let i = 0; i < 9; i++){ const k = 60+Math.random()*190, q = (Math.random()-.5)*46; this.cast(X, v.h0, Z, S*k+C*q, 6+Math.random()*16, C*k-S*q, 13+Math.random()*13, i%2 ? "#ff8a2a" : "#ffd36a", .13+Math.random()*.14, 1, {od: 5}); this.cast(X, v.h0, Z, S*k*.8+C*q, 8+Math.random()*14, C*k*.8-S*q, 15+Math.random()*11, "#dcd8d0", .9+Math.random()*.8, 0, {od: 3.4, ro: 1.6, a: .7}); } this.otres = Math.max(this.otres||0, .16); }
+    else for(let i = 0; i < 7; i++) this.puf(v.x0+(Math.random()-.5)*50, this.vyska(v.x0, v.z0)+4, v.z0+(Math.random()-.5)*30, "#cbb892", 17, .8); }
+  return r;
+};
+/* pád velké budovy a potopení lodi */
+const zmizelPredVybuchem = R3.zmizel;
+R3.zmizel = function(e){
+  const r = zmizelPredVybuchem.call(this, e); if(e.druh === "zdroj" || e.mlhaSkryt || e.naPalube || !this.videt(e.x, e.y, 200)) return r;
+  if(e.druh === "budova" && !BUD[e.kind].zed && e.kind !== "pole"){ const n = e.vel > 100 ? 4 : 2, y = this.vyskaB(e); for(let i = 0; i < n; i++) setTimeout(() => { if(R3.zap) R3.vybuch(e.x+(Math.random()-.5)*e.vel*.5*(i ? 1 : 0), y+e.vel*(.15+Math.random()*.3), e.y+(Math.random()-.5)*e.vel*.35*(i ? 1 : 0), e.vel*(i ? .20 : .30), i > 0); }, i*210); }
+  else if(e.druh === "jednotka" && JED[e.kind] && (JED[e.kind].lod || JED[e.kind].stroj)) this.vybuch(e.x, (JED[e.kind].lod ? HLADINA : this.vyska(e.x, e.y))+e.vel*.2, e.y, JED[e.kind].lod ? 30 : 20, JED[e.kind].lod);
+  return r;
+};
+/* hořící trosky, větší požár a žhavé jiskřičky */
+R3.plamen = function(x, y, z, v, a, s){ this.fx.dej(x, y, z, v, 1, .8, .4, a, 0, 5, this.cas*.9, s); if(this.noc > .1) this.fx.dej(x, y, z, v*3.2, 1, .45, .12, .28*a*this.noc, 0, 1); };
+const budovaPredPozarem = R3.budova;
+R3.budova = function(b, dt, jem){
+  if(b._rov !== KRAJ.hora){ b._rov = KRAJ.hora; this.srovnejZem(b); }
+  const r = budovaPredPozarem.call(this, b, dt, jem), p = b.hp/b.maxHp; if(!b.hotova || p > .42 || BUD[b.kind].zed) return r;
+  const y = this.vyskaB(b), n = p < .22 ? 5 : 3; for(let i = 0; i < n; i++){ const a = hes3(b.id, i, 8)*6.283, q = b.vel*(.12+.2*hes3(i, b.id, 9)); this.plamen(b.x+Math.cos(a)*q, y+b.vel*(.34+.26*hes3(b.id, i, 6)), b.y+Math.sin(a)*q*.55+b.vel*.10, b.vel*(.26+.12*hes3(i, 3, b.id)), .95, i*.31); }
+  if(Math.random() < dt*7){ const a = Math.random()*b.vel*.5-b.vel*.25; this.cast(b.x+a, y+b.vel*.45, b.y+b.vel*.1, 10*U3.uVitr.value+(Math.random()-.5)*20, 60+Math.random()*60, 0, 5+Math.random()*4, "#ffa436", 1.1, 1, {od: .4}); }
+  if(Math.random() < dt*4) this.cast(b.x+(Math.random()-.5)*b.vel*.4, y+b.vel*.65, b.y, 13*U3.uVitr.value, 46, -3, 24, "#2f2b29", 3, 0, {ro: 2.4, a: .5, od: .15}); return r;
+};
+const kresliKoncePredPrirodou = R3.kresliKonce;
+R3.kresliKonce = function(dt, jem){
+  const r = kresliKoncePredPrirodou.call(this, dt, jem);
+  for(const m of this.trosky){ const e = m.e; if(m.t > 9 || BUD[e.kind].zed || e.kind === "pole" || !this.videt(e.x, e.y, 60)) continue; const a = klam((9-m.t)/3, 0, 1)*klam(m.t*2, 0, 1); for(let i = 0; i < 4; i++) this.plamen(e.x+(hes3(e.id, i)-.5)*e.vel*.75, m.y+9+a*5, e.y+(hes3(i, e.id)-.5)*e.vel*.5+4, e.vel*(.16+.12*hes3(e.id, i, 2))*(.5+.5*a), .95*a, i*.27); if(Math.random() < dt*5*a) this.cast(e.x+(Math.random()-.5)*e.vel*.4, m.y+16, e.y, 11*U3.uVitr.value, 36, 0, 20, "#38332f", 2.4, 0, {ro: 2, a: .5, od: .2}); }
+  try{ this.kresliMosty(); this.kresliHejna(dt); this.kresliMotyly(); this.kresliMore(dt); this.kresliTlupy(dt, jem); }catch(e){ this.hlas(e); }
+  for(const w of this.vodopady){ if(!this.videt(w.x, w.z, 60) || !znamM(w.x, w.z)) continue; w.c -= dt; if(w.c <= 0){ w.c = .09; this.cast(w.x+(Math.random()-.5)*54, HLADINA+5, w.z+(Math.random()-.5)*18, (Math.random()-.5)*18, 14+Math.random()*18, 10+Math.random()*10, 15, "#f4fbff", 1.2, 0, {ro: 1.4, a: .5, od: .8}); if(Math.random() < .5) this.brazdy.push({x: w.x+(Math.random()-.5)*50, z: w.z+12, v: 20, t: .1, ot: 0, vx: (Math.random()-.5)*10, vz: 24}); } }
+  return r;
+};
+const znackyPredVlnou = R3.kresliZnacky;
+R3.kresliZnacky = function(dt){
+  for(let i = this.vlnyV.length-1; i >= 0; i--){ const v = this.vlnyV[i]; v.t += dt/(v.spal ? 16 : .42); if(v.t >= 1){ this.vlnyV.splice(i, 1); continue; } if(v.spal) this.dek.dej(v.x, 0, v.z, v.r, .09, .07, .06, .62*Math.min(1, (1-v.t)*3), 0, 6, 1, v.x*.013%1); else this.dek.dej(v.x, .8, v.z, v.r*(.25+.75*Math.sqrt(v.t)), 1, .86, .58, .75*(1-v.t), 0, 0, 1, .09); }
+  return znackyPredVlnou.call(this, dt);
+};
+/* kdo se brodí říčkou, cáká */
+const panacekPredBrodem = R3.panacek;
+R3.panacek = function(e, dt, jem){
+  const r = panacekPredBrodem.call(this, e, dt, jem), s = e.r3; if(!s || s.chod < .4 || JED[e.kind].lod || !this.reky.length || !jem) return r;
+  s.brod = (s.brod||0)-dt; if(s.brod <= 0){ s.brod = .2; if(this.brehV(e.x, e.y) < -.05 && this.vyska(e.x, e.y) < HLADINA+1){ this.brazdy.push({x: e.x, z: e.y+4, v: e.r*1.5, t: .2, ot: 0}); this.cast(e.x+(Math.random()-.5)*12, HLADINA+3, e.y+6, (Math.random()-.5)*30, 40+Math.random()*25, 8, 5, "#eef8ff", .45, 0, {gr: 160}); } } return r;
+};
+/* kameny a kytky v korytě řeky by plavaly – pryč s nimi */
+const postavMrizkuPredRekou = R3.postavMrizku;
+R3.postavMrizku = function(){ if(this.reky && (this.reky.length || this.hory.length)) this.dekorace = this.dekorace.filter(d => (!KRAJ.hora || KRAJ.hora[klam(d.y/40|0, 0, KRAJ.ra-1)*KRAJ.sl+klam(d.x/40|0, 0, KRAJ.sl-1)] < 14) && (d.kind === "strom" || this.brehV(d.x, d.y) > .7) && !(KRAJ.mosty && KRAJ.mosty[klam(d.y/40|0, 0, KRAJ.ra-1)*KRAJ.sl+klam(d.x/40|0, 0, KRAJ.sl-1)])); return postavMrizkuPredRekou.call(this); };
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -52829,6 +53219,9 @@ VERZE = "v133";
 /* v134 – FILM Z BITVY (p52), přepsaný mnich (p48: nebojuje, kouzlo za 5 minut,
    trojnásobná cena), kvalita obrazu se umí vrátit i ke stínům (p47). */
 VERZE = "v134";
+/* v135 – PŘÍRODA A VÝBUCHY (p53): hory, řeky, mosty, vodopády, zvířata, oheň –
+   vše jen na pohled. Mnich léčí 6 životů za vteřinu místo 17 (p48). */
+VERZE = "v135";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
