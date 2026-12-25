@@ -82,6 +82,14 @@ function zapis(klic, co, stav, text, pozn){ vysledky[klic] = radek(co, stav, tex
        : "Ovladač prohlížeč nehlásí. Připoj myš a klávesnici – ty na Xboxu fungují.");
 })();
 
+/* --- 4b) opravdové 3D --- */
+(function(){
+  let gl = null, karta = "";
+  try{ gl = document.createElement("canvas").getContext("webgl2"); const i = gl && gl.getExtension("WEBGL_debug_renderer_info"); karta = i ? gl.getParameter(i.UNMASKED_RENDERER_WEBGL) : ""; }catch(e){}
+  zapis("trojrozmer", "Hra ve 3D", gl ? "ok" : "snad",
+    gl ? "Tady poběží celá 3D krajina se stíny." : "3D tady nejde, hra se sama přepne na 2D. Pravidla jsou stejná a hrát spolu můžete dál.", karta ? "<br>" + karta : "");
+})();
+
 /* --- 5) rychlost kreslení --- */
 function testRychlosti(){
   return new Promise(hotovo => {

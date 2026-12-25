@@ -37014,7 +37014,8 @@ function kresliMinimapu(){
 /* ============================================================
    20) OVLÁDÁNÍ
    ============================================================ */
-const JE_MOBIL = (navigator.maxTouchPoints||0) > 1 && Math.min(screen.width,screen.height) < 900;
+const JE_XBOX = /Xbox/i.test(navigator.userAgent);
+const JE_MOBIL = !JE_XBOX && (navigator.maxTouchPoints||0) > 1 && Math.min(screen.width,screen.height) < 900;
 const klavesy = {};
 let tahne=null, mys={x:0,y:0}, dotykRezim="posun";
 /* POZOR (na přání "tlačítka na stavění/výcvik někdy nereagují"): panel
@@ -37688,6 +37689,11 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>💾 UKLÁDÁNÍ HRY!</b> – dej pauzu a klikni na „Uložit hru“. V menu pod ULOŽENÉ HRY pak pokračuješ přesně tam, kde jsi skončil. Hra se navíc každou minutu ukládá sama<br>
+    • <b>🙂 I s kamarádem</b> – u uložené hry klikni na S KAMARÁDEM, pošli mu nový kód a on dostane zpátky svoje vojsko i vesnici<br>
+    • <b>🧈 Plynulejší hra ve víc lidech</b> – panáčci už u kamarádů necukají, jezdí stejně hladce jako u hostitele<br>
+    • <b>🔒 Nastavuje jen majitel hry</b> – mapu, obtížnost i rychlost vybírá ten, kdo hru vytvořil, a platí všem stejně<br>
+    • <b>🎮 Xbox</b> – ovladačem teď napíšeš jméno i kód a vybereš si civilizaci<br>
     • <b>🍖 NOVÁ SUROVINA: JÍDLO!</b> – lov jeleny, ovce, soby a velbloudy, nebo zasej pole. Jídlo potřebuješ na vesničany i na vojsko<br>
     • <b>🌾 Mlýn a pole</b> – postav mlýn a kolem něj pole. Z pole se sklízí pořád dokola, nikdy nedojde. Jídlo se nosí do mlýna, do radnice nebo do hradu<br>
     • <b>⛪ Kostel a mnich</b> – mnich sám léčí zraněné, jednoho po druhém. A jednou za minutu umí OČAROVAT nepřátelskou jednotku, která pak patří tobě!<br>
@@ -38319,7 +38325,7 @@ tik = function(t){
 
   if(SYNC.jsemKlient()){
     SYNC.dokresli(dt);
-    updStrely(dt);
+    updStrely(dt * (RYCHLOSTI[G.rychlost || 0] || RYCHLOSTI[0]).n);   // i šípy letí u kamaráda stejně rychle jako u hostitele
     obnovHud();
     mmCas += dt; if(mmCas>0.2){ mmCas=0; kresliMinimapu(); }
     panelCas += dt; if(panelCas>0.4 && !panelDrzi){ panelCas=0; if(G.sel.length) obnovPanel(); obnovSkore(); }
@@ -39494,7 +39500,37 @@ P2P.posliVsem = function(m, kromě, spolehlive){
 /* --- kdy naposled něco přišlo --- */
 SYNC.posledniPrijem = 0;
 const prijmiBinPuvodni = SYNC.prijmiBin.bind(SYNC);
-SYNC.prijmiBin = function(u8){ SYNC.posledniPrijem = Date.now(); return prijmiBinPuvodni(u8); };
+/* společné hodiny pro kreslení u kamaráda (viz p15) */
+SYNC.hod = 0; SYNC.casTed = 0; SYNC.casPred = 0; SYNC.mezera = 0.24;
+let taktMinule = 0;
+SYNC.posunHodiny = function(dt){
+  const r = (RYCHLOSTI[G.rychlost || 0] || RYCHLOSTI[0]).n;
+  const cil = this.casTed + Math.min(0.3, (performance.now()-taktMinule)/1000)*r - klam(this.mezera*1.15, 0.2, 0.5)*r;
+  const od = (cil - this.hod)/r;
+  if(Math.abs(od) > 1.2) this.hod = cil; else this.hod += dt*r*(1 + klam(od*1.5, -0.25, 0.25));
+};
+SYNC.zapisPolohy = function(){
+  if(G.cas <= this.casTed && G.cas > this.casTed-5) return;                 // stará zpráva, co se cestou zpozdila
+  if(G.cas < this.casTed){ this.hod = G.cas; for(const u of G.jednotky) u.poz = null; }
+  this.casPred = this.casTed; this.casTed = G.cas;
+  for(const u of G.jednotky){
+    if(u.tx === undefined) continue;
+    const Q = u.poz || (u.poz = []), p = Q[Q.length-1];
+    if(!p){ Q.push({c: G.cas, x: u.tx, y: u.ty}); continue; }
+    if(p.x === u.tx && p.y === u.ty) continue;                               // stojí – poslední bod platí dál
+    if(p.c < this.casPred) Q.push({c: this.casPred, x: p.x, y: p.y});        // do minulé zprávy stál
+    Q.push({c: G.cas, x: u.tx, y: u.ty});
+    if(Q.length > 12) Q.splice(0, Q.length-12);
+  }
+};
+SYNC.prijmiBin = function(u8){
+  SYNC.posledniPrijem = Date.now();
+  const ted = performance.now(), od = (ted - taktMinule)/1000; taktMinule = ted;
+  if(od < 0.8) SYNC.mezera = Math.max(od, SYNC.mezera*0.985);
+  const v = prijmiBinPuvodni(u8);
+  SYNC.zapisPolohy();
+  return v;
+};
 
 /* --- proužek se stavem spojení ve hře --- */
 (function(){
@@ -39838,18 +39874,27 @@ obnovPanel = function(){
    Mávání sekerou, jiskry a "+12" si kamarád dokreslí sám.
    ============================================================ */
 SYNC.dokresli = function(dt){
+  SYNC.posunHodiny(dt);
   for(const u of G.jednotky){
     if(u.mrtvy || u.tx===undefined) continue;
     const dx = u.tx-u.x, dy = u.ty-u.y, d = Math.hypot(dx,dy);
-    if(d > 260){ u.x=u.tx; u.y=u.ty; u.hopY=0; }
-    else if(d > 0.6){
-      const k = Math.min(1, dt/0.11);
-      u.x += dx*k; u.y += dy*k;
-      if(d > 2){ u.hop += dt*11; u.hopY = Math.abs(Math.sin(u.hop))*3.2; }
+    /* v133: ROVNOMĚRNÝ pohyb. Dřív panáček svůj cíl „doháněl" (čím blíž, tím
+       pomaleji), takže se v každé zprávě rozjel a zase přibrzdil – 6× za
+       vteřinu to cuklo. Teď má každá poloha svůj čas (herní čas hostitele)
+       a kreslí se podle společných hodin SYNC.hod, které jdou o chviličku
+       (asi čtvrt vteřiny) pozadu – mezi dvěma známými body se tak vždycky
+       jede stejně rychle, i když zprávy nechodí úplně pravidelně. */
+    const Q = u.poz;
+    if(!Q || !Q.length || Math.abs(Q[Q.length-1].x-u.x) + Math.abs(Q[Q.length-1].y-u.y) > 420){ u.x=u.tx; u.y=u.ty; u.hopY=0; }
+    else{
+      while(Q.length > 1 && Q[1].c <= SYNC.hod) Q.shift();
+      let jede = false;
+      if(Q.length > 1){
+        const a = Q[0], b = Q[1], k = klam((SYNC.hod-a.c)/Math.max(0.001, b.c-a.c), 0, 1), dl = Math.abs(b.x-a.x)+Math.abs(b.y-a.y);
+        if(dl > 260){ u.x = b.x; u.y = b.y; } else { u.x = a.x+(b.x-a.x)*k; u.y = a.y+(b.y-a.y)*k; jede = dl > 2 && SYNC.hod >= a.c; }
+      }else{ u.x = Q[0].x; u.y = Q[0].y; }
+      if(jede){ u.hop += dt*11; u.hopY = Math.abs(Math.sin(u.hop))*3.2; }
       else if(u.hopY) u.hopY *= 0.8;
-    }else{
-      u.x=u.tx; u.y=u.ty;
-      if(u.hopY) u.hopY *= 0.8;
     }
 
     /* zrovna kope / kácí / staví → mávej a odletují třísky */
@@ -50811,6 +50856,413 @@ R3.kresliKouzla = function(dt, jem){
     if(Math.random() < dt*9){ const a = Math.random()*6.283; this.cast(c.x+Math.cos(a)*c.r, cy+4, c.y+Math.sin(a)*c.r, 0, 30+Math.random()*22, 0, 7, zle ? "#d98aff" : "#8dffa8", .9, 1); }
   }
 };
+/* ============================================================
+   80) UKLÁDÁNÍ ROZEHRANÉ HRY – sám i s kamarádem  (v133)
+
+   „rozehranou hru muzes ulozit i s kamaradem"
+
+   Svět se staví ze semínka, takže se neukládá celý – jen semínko a to,
+   co je jinak: panáčci, budovy, vytěžené suroviny, hráči a mlha.
+   Při nahrání se postaví stejný svět a pak se to do něj vrátí.
+   Čísla (id) zůstávají stejná, takže to kamarádovi dojede úplně obyčejným
+   snímkem – posílat se nemusí nic navíc.
+
+   POZOR na `botPuv`: kdo byl na začátku počítač, dostal kasárna a hlídky.
+   Kdyby se při nahrání postavil svět s jiným počtem počítačů (kamarád
+   nepřišel), posunula by se náhoda i čísla a všechno by bylo jinde.
+   ============================================================ */
+const ULOZ = {pred: "nunisci_save_", max: 8, S: null, cas: 0, idHry: null, otisk: 0};
+
+/* ---------- zabalení jedné věci ---------- */
+const ULOZ_NE = new Set(["id","druh","kind","side","el","r","vel","mimo","mlhaSkryt","tx","ty","lastT","mecLastT","por","predRes","lecV","lecTed","poz"]);
+function ulozZabal(v, hl){
+  const t = typeof v;
+  if(v === null || t === "string" || t === "boolean") return v;
+  if(t === "number") return Number.isFinite(v) ? Math.round(v*1000)/1000 : (v > 0 ? 1e12 : 0);
+  if(t !== "object" || v instanceof Node) return undefined;
+  if(v.druh && typeof v.id === "number") return v.mrtvy ? null : {$e: v.id};
+  if(hl > 4 || v instanceof Map || v instanceof Set || ArrayBuffer.isView(v)) return undefined;
+  if(Array.isArray(v)) return v.map(x => { const y = ulozZabal(x, hl+1); return y === undefined ? null : y; });
+  if(Object.getPrototypeOf(v) !== Object.prototype) return undefined;
+  const o = {};
+  for(const k in v){ const y = ulozZabal(v[k], hl+1); if(y !== undefined) o[k] = y; }
+  return o;
+}
+function ulozVlastnosti(e){
+  const o = {};
+  for(const k in e){
+    if(ULOZ_NE.has(k) || /3$|El$|^cesta|^zasek|Anim$|^swing/.test(k)) continue;
+    const y = ulozZabal(e[k], 0); if(y !== undefined) o[k] = y;
+  }
+  return o;
+}
+function ulozRozbal(v, mapa){
+  if(!v || typeof v !== "object") return v;
+  if(v.$e !== undefined) return mapa.get(v.$e) || null;
+  if(Array.isArray(v)) return v.map(x => ulozRozbal(x, mapa)).filter((x, i) => !(x === null && v[i] && v[i].$e !== undefined));
+  const o = {}; for(const k in v) o[k] = ulozRozbal(v[k], mapa); return o;
+}
+/* mlha: kolikrát za sebou se opakuje „neznám / znám" */
+function mlhaZabal(z){
+  const o = []; let b = 0, n = 0;
+  for(let i = 0; i < z.length; i++){ if((z[i] ? 1 : 0) === b) n++; else { o.push(n.toString(36)); b ^= 1; n = 1; } }
+  o.push(n.toString(36)); return o.join(",");
+}
+function mlhaRozbal(s, z){
+  let i = 0, b = 0;
+  for(const k of s.split(",")){ const n = parseInt(k, 36); if(b) z.fill(1, i, i+n); i += n; b ^= 1; }
+}
+function svetOtisk(){
+  let h = G.zdroje.length;
+  for(const z of G.zdroje) h = (Math.imul(h, 31) + z.kind.length*7 + Math.round(z.x)*3 + Math.round(z.y)) | 0;
+  return h;
+}
+
+/* ---------- uložit ---------- */
+function ulozStav(){
+  const zb = {}; const ziv = new Map(G.zdroje.map(z => [z.por, z]));
+  for(let i = 0; i < ULOZ.pocet; i++){ const z = ziv.get(i); if(!z || z.mrtvy) zb[i] = 0; else if(z.zasoba < z.maxZasoba) zb[i] = Math.round(z.zasoba*10)/10; }
+  return {
+    f: 1, v: VERZE, kdy: Date.now(), idHry: ULOZ.idHry, otisk: ULOZ.otisk,
+    mapa: G.mapa, obt: G.obt, seed: G.seed, velikost: G.velikost, limit: G.limit, rychlost: G.rychlost, cil: G.cil||null, cheaty: !!G.cheatyZap,
+    ja: G.ja, cas: G.cas, nextId: G.nextId, cam: {x: G.cam.x, y: G.cam.y}, zoom: G.zoom,
+    hraci: G.hraci.map(h => ulozZabal(h, 0)),
+    e: G.budovy.concat(G.jednotky).filter(e => !e.mrtvy).map(e => [e.id, e.druh === "budova" ? 1 : 0, e.kind, e.side, ulozVlastnosti(e)]),
+    zb, mlha: MLHA.znam ? mlhaZabal(MLHA.znam) : null
+  };
+}
+function smimUlozit(){ return G.bezi && !G.konec && !G.divak && !SYNC.jsemKlient(); }
+function ulozSeznam(){
+  const o = [];
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i); if(!k || !k.startsWith(ULOZ.pred)) continue;
+      try{ const S = JSON.parse(localStorage.getItem(k)); if(S && S.f === 1 && MAPY[S.mapa]) o.push({k, S}); }catch(e){}
+    }
+  }catch(e){}
+  return o.sort((a, b) => b.S.kdy - a.S.kdy);
+}
+function ulozHru(auto){
+  if(!smimUlozit()) return false;
+  const S = ulozStav(); S.auto = !!auto;
+  const k = ULOZ.pred + (auto ? "auto" : ULOZ.idHry);       // jedna hra = jedno políčko, další uložení ho přepíše
+  try{
+    if(!auto){
+      const jine = ulozSeznam().filter(x => !x.S.auto && x.k !== k);
+      if(jine.length >= ULOZ.max){ zprava("📂 Máš už " + ULOZ.max + " uložených her. Nejdřív v menu nějakou smaž.", "zle"); return false; }
+    }
+    localStorage.setItem(k, JSON.stringify(S));
+    return true;
+  }catch(e){ if(!auto) zprava("⚠️ Hru se nepovedlo uložit – v prohlížeči už není místo.", "zle"); return false; }
+}
+
+/* ---------- vrátit uložený stav do čerstvě postaveného světa ---------- */
+function obnovSvet(S){
+  for(const e of G.jednotky.concat(G.budovy)){ e.mrtvy = true; if(e.el) e.el.remove(); odeber(e); }
+  for(const z of G.zdroje.slice()){
+    const zb = S.zb[z.por]; if(zb === undefined) continue;
+    if(zb > 0) z.zasoba = zb; else { z.mrtvy = true; if(z.el) z.el.remove(); odeber(z); }
+  }
+  const mapa = new Map(G.zdroje.map(z => [z.id, z])), novi = [];
+  for(const [id, bud, kind, side, vl] of S.e){
+    if(!(bud ? BUD : JED)[kind] || !G.hraci[side]) continue;
+    const e = bud ? pridejBudovu(kind, side, vl.x, vl.y, vl.hotova) : pridejJednotku(kind, side, vl.x, vl.y);
+    e.id = id; if(e.el) e.el.dataset.id = id;
+    mapa.set(id, e); novi.push([e, vl]);
+  }
+  for(const [e, vl] of novi) for(const k in vl) e[k] = ulozRozbal(vl[k], mapa);
+  S.hraci.forEach((h, i) => {
+    const H = G.hraci[i];
+    for(const k in h){
+      if(k === "id" || k === "jm" || k === "bot" || k === "ja" || k === "ikona" || k === "slot" || k === "cekaNa") continue;
+      H[k] = ulozRozbal(h[k], mapa);
+    }
+    if(H.bot && !h.bot){ H.dalsiVlna = S.cas + 240; H.aiStavba = 5; H.vlnaCislo = H.vlnaCislo||0; }     // kamarád nepřišel – hraje za něj počítač
+  });
+  G.nextId = Math.max(S.nextId, G.nextId); G.cas = S.cas; G.cheatyZap = S.cheaty; if(S.cil) G.cil = S.cil;
+  if(S.mlha && MLHA.znam){ mlhaRozbal(S.mlha, MLHA.znam); MLHA.tik(); }
+  if(R3.zap && R3.mriz) R3.postavMrizku();
+  MMZDROJE.pocet = -1; MMZDROJE.cas = -99;
+  if(typeof SYNC !== "undefined"){ SYNC.klic = 1; if(SYNC.posledniStav) SYNC.posledniStav.clear(); }
+  G.sel = []; G.zoom = S.zoom || 1; obnovKameru(); G.cam.x = S.cam.x; G.cam.y = S.cam.y; obnovKameru();
+  obnovHud(); obnovPanel(); kresliMinimapu();
+  zprava("📂 Hra pokračuje přesně tam, kde jste skončili!", "dobre");
+}
+
+/* ---------- háčky do startu ---------- */
+const postavSvetPredUlozenim = postavSvet;
+postavSvet = function(){
+  const ted = G.hraci.map(h => h.bot);
+  G.hraci.forEach(h => { if(h.botPuv == null) h.botPuv = !!h.bot; h.bot = h.botPuv; });
+  try{ return postavSvetPredUlozenim.apply(this, arguments); }
+  finally{ G.hraci.forEach((h, i) => { h.bot = ted[i]; }); }
+};
+const spustHruPredUlozenim = spustHru;
+spustHru = function(){
+  if(G.bezi) return;
+  const S = ULOZ.S;
+  lobbyHraci.forEach(h => { if(h.botPuv == null) h.botPuv = !!h.bot; });
+  /* u nahrané hry žádné „Vítej" a „máš 2 minuty klidu" – hra už dávno běží */
+  const zpr = zprava; if(S) zprava = () => {};
+  try{ spustHruPredUlozenim.apply(this, arguments); }finally{ zprava = zpr; }
+  if(!G.bezi) return;
+  G.zdroje.forEach((z, i) => { z.por = i; });
+  ULOZ.pocet = G.zdroje.length; ULOZ.otisk = svetOtisk(); ULOZ.cas = 0;
+  ULOZ.idHry = S ? S.idHry : "h" + (G.seed||0).toString(36) + Date.now().toString(36);
+  document.getElementById("b_ulozHru").style.display = SYNC.jsemKlient() ? "none" : "";
+  if(S){
+    ULOZ.S = null;
+    if(S.otisk !== ULOZ.otisk){
+      G.bezi = false;
+      alert("Tahle hra je uložená ze starší verze, kde vypadala mapa jinak. Bohužel už nejde otevřít.");
+      location.reload(); return;
+    }
+    obnovSvet(S);
+  }else if(SYNC.jsemKlient() && MLHA.znam){
+    /* kamarád si pamatuje, co už prozkoumal – po F5 i po nahrání uložené hry */
+    try{ const m = JSON.parse(localStorage.getItem("nunisci_mlha")||"null"); if(m && m.seed === G.seed && m.ja === G.ja && m.n === MLHA.znam.length){ mlhaRozbal(m.z, MLHA.znam); MLHA.tik(); } }catch(e){}
+  }
+};
+
+/* ---------- samo každou minutu + při zavření okna ---------- */
+function ulozSamo(){
+  if(!G.bezi) return;
+  if(SYNC.jsemKlient()){ try{ if(MLHA.znam) localStorage.setItem("nunisci_mlha", JSON.stringify({seed: G.seed, ja: G.ja, n: MLHA.znam.length, z: mlhaZabal(MLHA.znam)})); }catch(e){} return; }
+  if(G.konec || G.divak){
+    /* dohráno → není k čemu se vracet */
+    try{ const a = JSON.parse(localStorage.getItem(ULOZ.pred+"auto")||"null"); if(a && a.idHry === ULOZ.idHry) localStorage.removeItem(ULOZ.pred+"auto"); }catch(e){}
+    return;
+  }
+  if(G.cas > 45) ulozHru(true);
+}
+setInterval(() => { try{ if(G.bezi && !G.pauza) ulozSamo(); }catch(e){} }, 60000);
+window.addEventListener("pagehide", () => { try{ ulozSamo(); }catch(e){} });
+
+/* ---------- lobby s uloženou hrou ---------- */
+/* Každý uložený hráč má svoje pevné místo (slot). Dokud kamarád nepřijde,
+   sedí na něm počítač – a když nepřijde vůbec, odehraje to za něj. */
+function opravSloty(){
+  const S = ULOZ.S; if(!S || G.bezi) return;
+  lobbyHraci = S.hraci.map((h, i) => {
+    let L = lobbyHraci.find(x => x.slot === i);
+    if(!L){
+      const clovek = i !== S.ja && !h.bot;
+      L = novyHrac({id: "slot"+i, jm: h.jm, ikona: h.ikona, bot: true, slot: i, cekaNa: clovek ? h.jm : null});
+    }
+    L.civ = h.civ; L.barva = h.barva; L.tym = h.tym; L.botPuv = h.botPuv; L.sila = h.sila; L.silaZap = h.silaZap; L.slot = i;
+    return L;
+  });
+}
+function prisadKamarada(hrac){
+  opravSloty();
+  if(lobbyHraci.some(h => h.id === hrac.id)) return true;
+  const S = ULOZ.S, volne = lobbyHraci.filter(h => h.bot), jm = (hrac.jm||"").trim().toLowerCase();
+  const m = volne.find(h => S.hraci[h.slot].id === hrac.id && h.cekaNa) || volne.find(h => h.cekaNa && h.cekaNa.trim().toLowerCase() === jm)
+         || volne.find(h => h.cekaNa) || volne[0];
+  if(!m) return false;
+  m.id = hrac.id; m.jm = hrac.jm || "Hráč"; if(CIVKEYS.includes(hrac.ikona)) m.ikona = hrac.ikona; m.bot = false; m.cekaNa = null;
+  zprava("🙋 " + m.jm + " je zpátky ve hře!", "dobre");
+  return true;
+}
+const prijmiPredUlozenim = NET.prijmi;
+NET.prijmi = function(m){
+  if(m && ULOZ.S && NET.jsemHost && !G.bezi){
+    if(m.typ === "join" && m.hrac){ if(prisadKamarada(m.hrac)){ NET.oznam(); kresliLobby(); } return; }
+    if(m.typ === "zmena" && m.pole !== "ikona") return;                    // v uložené hře se civilizace ani tým nemění
+  }
+  const v = prijmiPredUlozenim.apply(NET, arguments);
+  if(m && m.typ === "stav" && !NET.jsemHost) document.getElementById("mLobby").classList.toggle("nactenaHra", !!m.nactena);
+  if(m && m.typ === "start" && m.nactena && !NET.jsemHost && G.bezi) setTimeout(() => {
+    const k = G.jednotky.find(j => j.side === G.ja && j.kind === "kral") || G.budovy.find(b => b.side === G.ja); if(k) kameraNa(k.x, k.y);
+    zprava("📂 Uložená hra pokračuje!", "dobre");
+  }, 1500);
+  return v;
+};
+const posliPredUlozenim = NET.posli;
+NET.posli = function(m){
+  if(m && ULOZ.S && NET.jsemHost && (m.typ === "stav" || m.typ === "start")){ opravSloty(); m.hraci = lobbyHraci; m.nactena = 1; }
+  return posliPredUlozenim.apply(NET, arguments);
+};
+const kresliLobbyPredUlozenim = kresliLobby;
+kresliLobby = function(){
+  opravSloty();
+  const v = kresliLobbyPredUlozenim.apply(this, arguments), L = document.getElementById("mLobby");
+  if(NET.jsemHost || G.rezim !== "multi") L.classList.toggle("nactenaHra", !!ULOZ.S);
+  if(L.classList.contains("nactenaHra")) document.querySelectorAll("#hraciSeznam .hracRadek").forEach((r, i) => {
+    r.querySelectorAll("select,.barvaBtn").forEach(x => { x.disabled = true; });
+    const h = lobbyHraci[i], s = r.querySelector(".hracJm small"); if(h && h.cekaNa && s) s.textContent = "⏳ čeká se na kamaráda";
+  });
+  return v;
+};
+function nactiHru(k, sKamaradem){
+  let S; try{ S = JSON.parse(localStorage.getItem(k)); }catch(e){} if(!S) return;
+  zavri("mUlozene");
+  const nastav = () => {
+    ULOZ.S = S; G.mapa = S.mapa; G.obt = S.obt; G.seed = S.seed; G.velikost = S.velikost; G.limit = S.limit; G.rychlost = S.rychlost; if(S.cil) G.cil = S.cil;
+    lobbyHraci = [novyHrac({id: mojeId, jm: UCET.jm || S.hraci[S.ja].jm, ikona: UCET.ikona || S.hraci[S.ja].ikona, ja: true, bot: false, slot: S.ja})];
+    opravSloty();
+  };
+  if(sKamaradem){
+    otevriLobbyPredWizardem("multi"); nastav();
+    document.getElementById("lobbyNadpis").textContent = "POKRAČOVAT S KAMARÁDEM";
+    if(NET.umiSit()) document.getElementById("lobbyPodnadpis").textContent = "Pošli kamarádovi kód. Až se připojí, dostane zpátky svoje vojsko i vesnici.";
+    kresliLobby(); NET.oznam();
+  }else{ G.rezim = "single"; G.kod = "---"; NET.zavri(); mojeId = "j" + Math.floor(Math.random()*1e9); nastav(); spustHru(); }
+}
+const otevriLobbyPredUlozenim = otevriLobby;
+otevriLobby = function(){ ULOZ.S = null; return otevriLobbyPredUlozenim.apply(this, arguments); };
+
+/* ---------- okénko a tlačítka ---------- */
+function ukazUlozene(){
+  const box = document.getElementById("ulozSeznam"), L = ulozSeznam(); box.innerHTML = "";
+  if(!L.length) box.innerHTML = "<p style='opacity:.8'>Zatím tu nic není. Ve hře dej pauzu a klikni na <b>💾 Uložit hru</b>.<br>Hra se navíc každou minutu ukládá sama.</p>";
+  for(const {k, S} of L){
+    const r = document.createElement("div"), d = new Date(S.kdy), lidi = S.hraci.filter((h, i) => i !== S.ja && !h.bot).map(h => bezpecnyText(h.jm));
+    const ja = S.hraci[S.ja], c = CIVS[ja.civ] || CIVS.cici;
+    r.className = "ulozRadek";
+    r.innerHTML = `<div><b>${c.emo} ${MAPY[S.mapa].jm}</b>${S.auto ? " <i>(uložila se sama)</i>" : ""}<br>
+      ⏱️ ${Math.floor(S.cas/60)} min hry · 📅 ${d.getDate()}. ${d.getMonth()+1}. v ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}<br>
+      ${lidi.length ? "🙂 s kamarádem: " + lidi.join(", ") : "🤖 proti počítačům: " + (S.hraci.length-1)}</div>`;
+    const tl = (t, tr, fn) => { const b = document.createElement("button"); b.className = "papirBtn " + tr; b.textContent = t; b.onclick = () => { zvuk("klik"); fn(b); }; r.appendChild(b); };
+    if(lidi.length){ tl("S KAMARÁDEM", "zeleny", () => { if(maJmeno()) nactiHru(k, true); }); tl("SÁM", "sedy", () => nactiHru(k, false)); }
+    else { tl("POKRAČOVAT", "zeleny", () => nactiHru(k, false)); tl("PŘIZVAT KAMARÁDA", "sedy", () => { if(maJmeno()) nactiHru(k, true); }); }
+    tl("🗑️", "sedy", b => { if(b.dataset.jo){ localStorage.removeItem(k); ukazUlozene(); } else { b.dataset.jo = 1; b.textContent = "Opravdu smazat?"; } });
+    box.appendChild(r);
+  }
+  otevri("mUlozene");
+}
+(function(){
+  const d = document.createElement("div"); d.className = "prekryv"; d.id = "mUlozene";
+  d.innerHTML = `<div class="papir" style="width:min(720px,96vw)"><div class="papirHlava"><div><h2>📂 ULOŽENÉ HRY</h2><div class="podnadpis">Hry jsou uložené v tomhle počítači a v tomhle prohlížeči</div></div></div>
+    <div id="ulozSeznam" style="max-height:56vh;overflow:auto"></div>
+    <div class="lobbyPata"><button class="papirBtn sedy" id="ulozZpet">ZPĚT</button></div></div>`;
+  document.body.appendChild(d);
+  document.getElementById("hraciSeznam").closest(".sekce").classList.add("nech");
+  document.getElementById("ulozZpet").onclick = () => zavri("mUlozene");
+  const m = document.createElement("button"); m.className = "aoeBtn"; m.id = "bUlozene";
+  m.innerHTML = 'ULOŽENÉ HRY<span class="pod">Pokračuj v rozehrané hře – sám i s kamarádem</span>';
+  m.onclick = () => { zvuk("klik"); ukazUlozene(); };
+  document.getElementById("menuTlacitka").insertBefore(m, document.getElementById("bNapoveda"));
+  const vz = document.getElementById("b_vzdatSe").parentNode, u = document.createElement("div"); u.style.marginTop = "18px";
+  u.innerHTML = '<button id="b_ulozHru" class="papirBtn zeleny velky">💾 Uložit hru</button>';
+  vz.parentNode.insertBefore(u, vz);
+  const b = document.getElementById("b_ulozHru");
+  b.onclick = e => {
+    e.stopPropagation(); zvuk("klik");
+    if(ulozHru(false)){ b.textContent = "✅ Uloženo!"; setTimeout(() => { b.textContent = "💾 Uložit hru"; }, 1800);
+      zprava("💾 Hra je uložená. Najdeš ji v menu pod ULOŽENÉ HRY.", "dobre"); }
+  };
+})();
+{ const st = document.createElement("style"); st.textContent = `
+#mLobby.nactenaHra .sekce{display:none}
+#mLobby.nactenaHra .sekce.nech{display:block}
+#mLobby.nactenaHra #pridejBota,#mLobby.nactenaHra .odebrat,#mLobby.nactenaHra .silaBox{display:none!important}
+.ulozRadek{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin:8px 0;border:1.5px solid rgba(138,106,43,.45);border-radius:10px;background:rgba(255,248,225,.45);text-align:left}
+.ulozRadek>div{flex:1;min-width:190px;font-size:13px}
+.ulozRadek b{font-size:16px}`; document.head.appendChild(st); }
+
+/* ============================================================
+   81) XBOX, OVLADAČ A „NASTAVUJE JEN MAJITEL HRY"  (v133)
+
+   „zkontroluj ze hra bude moct hrat fakt na xboxu … jestli muze menit to
+    nastaveni jenom majitel te hry"
+   ============================================================ */
+
+/* ---------- A) nastavení hry drží majitel ----------
+   Kamarádovo kliknutí na mapu nebo rychlost se nikdy nikam neposlalo, ale
+   u něj na obrazovce se přepnulo – a vypadalo to, že platí. Teď je to
+   zamčené a jen ukazuje, co vybral majitel. Vzhled a kvalita zůstávají
+   každému (ty se týkají jen jeho obrazovky). */
+const ZAMCENE_RADY = "#mapyMriz,#obtRada,#velikostRada,#limitRada,#rychlostRada,#b_cheaty";
+function jsemHostVLobby(){ return G.rezim === "multi" && !NET.jsemHost; }
+const kresliLobbyPredZamkem = kresliLobby;
+kresliLobby = function(){
+  const v = kresliLobbyPredZamkem.apply(this, arguments), L = document.getElementById("mLobby"), z = jsemHostVLobby();
+  L.classList.toggle("cizi", z);
+  let p = document.getElementById("zamekPozn");
+  if(z && !p){ p = document.createElement("div"); p.id = "zamekPozn"; p.textContent = "🔒 Mapu, obtížnost, velikost i rychlost hry nastavuje jen ten, kdo hru vytvořil. Všem pak platí stejně.";
+    const s = document.getElementById("mapyMriz").closest(".sekce"); s.parentNode.insertBefore(p, s); }
+  if(p) p.style.display = z && !L.classList.contains("nactenaHra") ? "" : "none";
+  const k = document.querySelectorAll("#lobbyPozn b"); if(k.length && G.rezim === "multi") k.forEach(b => { if(/^[A-Z0-9]{3}$/.test(b.textContent)) b.textContent = G.kod; });
+  return v;
+};
+document.getElementById("mLobby").addEventListener("click", e => {
+  if(jsemHostVLobby() && e.target.closest && e.target.closest(ZAMCENE_RADY)){ e.stopPropagation(); e.preventDefault(); zprava("🔒 Tohle nastavuje jen ten, kdo hru vytvořil."); }
+}, true);
+/* zpráva o uložené hře musí dojít i přímou cestou, kterou lobby posílá nově připojenému */
+const posliVsemPredUlozenim = P2P.posliVsem;
+P2P.posliVsem = function(m){
+  if(m && ULOZ.S && (m.typ === "stav" || m.typ === "start")){ opravSloty(); m.hraci = lobbyHraci; m.nactena = 1; }
+  return posliVsemPredUlozenim.apply(this, arguments);
+};
+
+/* ---------- B) ovladač umí i to, co dřív jen myš a klávesnice ---------- */
+/* výběr civilizace a týmu: seznam se z ovladače rozbalit nedá, tak se přepíná po jednom */
+const padKlikPredXboxem = padKlik;
+padKlik = function(){
+  const el = document.elementFromPoint(PAD.x, PAD.y);
+  if(el && el.tagName === "SELECT"){
+    if(el.disabled) return;
+    el.selectedIndex = (el.selectedIndex+1) % el.options.length; zvuk("klik");
+    el.dispatchEvent(new Event("change", {bubbles: true})); return;
+  }
+  if(el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && /^(text|search|)$/.test(el.getAttribute("type")||"")))){ padKlavesnice(el); return; }
+  return padKlikPredXboxem();
+};
+let padPole = null, padVelke = true;
+function padKlavesnice(pole){
+  padPole = pole; padVelke = pole.id === "poleKod" || !pole.value;
+  let d = document.getElementById("padKlav");
+  if(!d){ d = document.createElement("div"); d.id = "padKlav"; document.body.appendChild(d); }
+  kresliPadKlav(); d.style.display = "block";
+}
+function kresliPadKlav(){
+  const d = document.getElementById("padKlav"), kod = padPole.id === "poleKod"; d.innerHTML = "";
+  const t = document.createElement("div"); t.className = "padText"; t.textContent = padPole.value || " "; d.appendChild(t);
+  const radky = ["1234567890", "QWERTZUIOP", "ASDFGHJKL", "YXCVBNM"]; if(!kod) radky.push("ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ!?");
+  const tl = (co, fn, tr) => { const b = document.createElement("button"); b.textContent = co; b.className = tr||""; b.onclick = () => { zvuk("klik"); fn(); }; return b; };
+  const zmena = v => { padPole.value = padPole.maxLength > 0 ? v.slice(0, padPole.maxLength) : v; padPole.dispatchEvent(new Event("input", {bubbles: true})); t.textContent = padPole.value || " "; };
+  for(const r of radky){
+    const x = document.createElement("div");
+    for(const z of r){ const p = padVelke ? z : z.toLowerCase(); x.appendChild(tl(p, () => { zmena(padPole.value+p); if(padVelke && !kod){ padVelke = false; kresliPadKlav(); } })); }
+    d.appendChild(x);
+  }
+  const x = document.createElement("div");
+  if(!kod){ x.appendChild(tl("⇧", () => { padVelke = !padVelke; kresliPadKlav(); })); x.appendChild(tl("mezera", () => zmena(padPole.value+" "), "sir")); }
+  x.appendChild(tl("⌫ smazat", () => zmena(padPole.value.slice(0, -1)), "sir"));
+  x.appendChild(tl("HOTOVO", () => { d.style.display = "none"; padPole.dispatchEvent(new Event("change", {bubbles: true})); padPole.blur(); }, "sir hot"));
+  d.appendChild(x);
+}
+/* pravá páčka v menu posouvá dlouhá okna (lobby, novinky, uložené hry) */
+const padTikPredXboxem = padTik;
+padTik = function(dt){
+  const r = padTikPredXboxem(dt);
+  document.body.classList.toggle("tvOkraj", PAD.zap);
+  if(!PAD.zap) return r;
+  let g = null; for(const x of navigator.getGamepads()) if(x && x.connected){ g = x; break; }
+  if(!g) return r;
+  let y = (g.axes||[])[3]||0; if(Math.abs(y) < PAD.mrtvaZona) y = 0;
+  const T = g.buttons||[]; if(T[12] && T[12].pressed) y = -1; if(T[13] && T[13].pressed) y = 1;
+  if(y){
+    let e = document.elementFromPoint(PAD.x, PAD.y);
+    while(e && e !== document.body){ if(e.scrollHeight > e.clientHeight+4 && /auto|scroll/.test(getComputedStyle(e).overflowY)){ e.scrollTop += y*1100*dt; break; } e = e.parentElement; }
+  }
+  return r;
+};
+/* B na Xboxu umí v prohlížeči znamenat „zpět" – to by uprostřed bitvy vyhodilo ze hry */
+if(JE_XBOX){
+  try{ history.pushState({hra: 1}, ""); }catch(e){}
+  window.addEventListener("popstate", () => { try{ history.pushState({hra: 1}, ""); }catch(e){} });
+}
+{ const st = document.createElement("style"); st.textContent = `
+#mLobby.cizi #mapyMriz,#mLobby.cizi #obtRada,#mLobby.cizi #velikostRada,#mLobby.cizi #limitRada,#mLobby.cizi #rychlostRada,#mLobby.cizi #b_cheaty{opacity:.62;filter:saturate(.7);cursor:not-allowed}
+#zamekPozn{margin:12px 0 2px;padding:10px 14px;border:1.5px solid rgba(138,106,43,.55);border-radius:10px;background:rgba(255,240,190,.6);font-size:14px;color:#4a3410}
+body.tvOkraj #stavSite,body.tvOkraj #skore{margin-top:calc(2.5vh + 4px)}
+#padKlav{position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);z-index:99990;display:none;padding:14px 18px;border:2px solid #c79a4b;border-radius:14px;background:#241a0ef2;box-shadow:0 12px 40px #000a;text-align:center}
+#padKlav>div{display:flex;justify-content:center;gap:6px;margin:6px 0}
+#padKlav .padText{min-height:38px;padding:4px 14px;border-radius:8px;background:#f4e6c0;color:#3a2408;font:bold 24px/30px Georgia,serif;letter-spacing:2px;white-space:pre}
+#padKlav button{min-width:44px;height:44px;border:1px solid #8a6a33;border-radius:8px;background:#4a3519;color:#ffe9b8;font:bold 18px Georgia,serif}
+#padKlav button:hover{background:#6b4d25}#padKlav .sir{padding:0 18px}#padKlav .hot{background:#3f7a35}`; document.head.appendChild(st); }
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -51950,6 +52402,10 @@ VERZE = "v131b";
    čistší krajina a delší měkké stíny. Pravidla p48, modely p49.
    Zkoušené superjednotky byly na přání zase vymazány. */
 VERZE = "v132";
+/* v133 – UKLÁDÁNÍ rozehrané hry sám i s kamarádem (p50), rovnoměrný pohyb
+   u kamarádů podle časových značek (p12 + p15), zámek nastavení a ovladač
+   na Xboxu: klávesnice na obrazovce, přepínání civilizace (p51). */
+VERZE = "v133";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
