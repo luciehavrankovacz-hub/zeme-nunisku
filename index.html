@@ -459,6 +459,18 @@ body.mobil #tip{display:none !important}
 </style>
 </head>
 <body>
+<script>
+/* 3D vesnička za hlavním menu běží v odděleném okénku (p54). Nesmí nic uložit,
+   zahrát, připojit ani poslouchat ovladač – proto se to tu všechno vypne hned na začátku. */
+if(location.hash === "#ukazka3d" && window.top !== window.self){
+  window.UKAZKA3D = true;
+  window.setInterval = function(){ return 0; };
+  window.Worker = window.WebSocket = window.AudioContext = window.webkitAudioContext = undefined;
+  Storage.prototype.setItem = Storage.prototype.removeItem = Storage.prototype.clear = function(){};
+  try{ navigator.getGamepads = function(){ return []; }; }catch(e){}
+  document.documentElement.classList.add("ukazka");
+}
+</script>
 
 <!-- ================= HLAVNÍ MENU ================= -->
 <div id="menu">
@@ -37689,6 +37701,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🌅 Živé 3D menu</b> – za hlavním menu stojí tvoje vesnice při západu slunce a pochoduje kolem ní vojsko s králem. Národ se řídí podle tvojí ikonky (na počítači se zapnutým 3D)<br>
     • <b>🏔️ Hory, řeky a vodopády</b> – zasněžené štíty, říčky s mosty a vodopády. Na mapě světa najdeš Himálaj, Andy i Alpy! Projdeš všude, je to jen na pohled (jen ve 3D)<br>
     • <b>🐧 Zvířata v krajině</b> – hejna ptáků, dravci, motýli, zajíci, tučňáci na ledu, ryby, delfíni a velryby v moři (jen ve 3D)<br>
     • <b>💥 Oheň a výbuchy</b> – děla šlehají plameny, zásahy vybuchují, poškozené domy hoří a obraz se otřese (jen ve 3D)<br>
@@ -52073,6 +52086,101 @@ R3.panacek = function(e, dt, jem){
 /* kameny a kytky v korytě řeky by plavaly – pryč s nimi */
 const postavMrizkuPredRekou = R3.postavMrizku;
 R3.postavMrizku = function(){ if(this.reky && (this.reky.length || this.hory.length)) this.dekorace = this.dekorace.filter(d => (!KRAJ.hora || KRAJ.hora[klam(d.y/40|0, 0, KRAJ.ra-1)*KRAJ.sl+klam(d.x/40|0, 0, KRAJ.sl-1)] < 14) && (d.kind === "strom" || this.brehV(d.x, d.y) > .7) && !(KRAJ.mosty && KRAJ.mosty[klam(d.y/40|0, 0, KRAJ.ra-1)*KRAJ.sl+klam(d.x/40|0, 0, KRAJ.sl-1)])); return postavMrizkuPredRekou.call(this); };
+/* ============================================================
+   84) 3D MENU  (v136)
+
+   vybráno: „3D menu – živá 3D vesnice s armádou při západu slunce"
+   Vesnička je TATÁŽ hra puštěná v malém odděleném okénku (iframe) za menu.
+   Nesdílí s opravdovou hrou vůbec nic, takže ji nemůže rozbít, a při startu
+   hry se celá zahodí i s pamětí. Když 3D nejde nebo je to pomalé, zůstane
+   původní malovaný obrázek.
+   ============================================================ */
+const JE_UKAZKA = !!window.UKAZKA3D;
+
+const MENU3D = {
+  okno: null, hlidac: 0,
+  smi(){
+    const m = document.getElementById("menu"); if(JE_UKAZKA || G.bezi || this.okno || !m || m.classList.contains("pryc")) return false;
+    if(JE_MOBIL || /xbox/i.test(navigator.userAgent) || navigator.deviceMemory && navigator.deviceMemory < 4 || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    return chce3D() && location.hash !== "#bez3d";
+  },
+  zapni(){
+    if(!this.smi()) return; const o = this.okno = document.createElement("iframe");
+    o.tabIndex = -1; o.setAttribute("aria-hidden", "true"); o.title = "";
+    o.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0;transition:opacity 1.6s;background:transparent";
+    o.src = location.href.split("#")[0]+"#ukazka3d"; document.getElementById("splash").appendChild(o);
+    this.cekani = setTimeout(() => this.vypni(), 30000);
+    this.hlidac = setInterval(() => { if(this.okno) this.posli(document.hidden || document.querySelector(".prekryv.zap") ? "stuj" : "hraj"); }, 700);
+  },
+  posli(co){ try{ this.okno.contentWindow.postMessage({ukazka3d: co}, "*"); }catch(e){} },
+  vypni(){
+    clearInterval(this.hlidac); clearTimeout(this.cekani); const o = this.okno; if(!o) return; this.okno = null; o.remove();
+  }
+};
+window.addEventListener("message", e => {
+  const co = e.data && e.data.ukazka3d; if(!co) return;
+  if(JE_UKAZKA){ if(e.source === window.parent) UKAZKA.stoji = co === "stuj"; return; }
+  if(!MENU3D.okno || e.source !== MENU3D.okno.contentWindow) return;
+  if(co === "hotovo"){ clearTimeout(MENU3D.cekani); MENU3D.okno.style.opacity = 1; } else if(co === "pomalu") MENU3D.vypni();
+});
+const spustHruPredMenu3D = spustHru;
+spustHru = function(){ MENU3D.vypni(); return spustHruPredMenu3D.apply(this, arguments); };
+
+/* ---------- co běží uvnitř okénka ---------- */
+const UKAZKA = {
+  stoji: false, k: {}, vojsko: [], cas: 0, X: 0, Z: 0, mer: {s: 0, n: 0, zle: 0},
+  hlas(co){ try{ window.parent.postMessage({ukazka3d: co}, "*"); }catch(e){} },
+  start(){
+    const st = document.createElement("style"); st.textContent = "html.ukazka body>*:not(#hra),html.ukazka #hra>*:not(#svetOkno){display:none!important}html.ukazka #hra{display:block!important}html.ukazka #svetOkno{position:fixed!important;inset:0!important;width:auto!important;height:auto!important}html.ukazka,html.ukazka body{background:#1a0f08!important}"; document.head.appendChild(st);
+    otevriLobby("single"); G.mapa = 27; G.velikost = 1; G.seed = 20261225; const civ = CIVKEYS.includes(UCET.ikona) ? UCET.ikona : CIVKEYS[Math.random()*CIVKEYS.length|0]; lobbyHraci[0].civ = civ; lobbyHraci[0].barva = 0; spustHru();
+    if(!R3.zap){ this.hlas("pomalu"); return false; }
+    MLHA.zap = false; const X = this.X = Math.round(SVET_W/80)*40, Z = this.Z = Math.round(SVET_H/80)*40+120;
+    for(const e of G.jednotky.concat(G.budovy)) e.mrtvy = true; G.jednotky.length = G.budovy.length = 0;
+    /* uklidit místo pro vesnici a cestu pro vojsko */
+    const pryc = z => Math.abs(z.x-X) < 560 && z.y > Z-430 && z.y < Z+60 || z.y >= Z+60 && z.y < Z+700 && Math.abs(z.x-X) < 1300;
+    G.zdroje = G.zdroje.filter(z => { if(pryc(z)){ z.mrtvy = true; return false; } z.mlhaSkryt = false; return true; }); G.ents = G.zdroje.slice(); R3.dekorace = R3.dekorace.filter(d => !(d.kind === "strom" && pryc(d)));
+    KRAJ.vys && this.srovnej(X, Z); R3.postavMrizku();
+    const dum = (k, x, z) => { if(BUD[k]){ const b = pridejBudovu(k, 0, X+x, Z+z, true); b.mlhaSkryt = false; } };
+    dum("hrad", 70, -330); dum("radnice", -40, -110); dum("kostel", 260, -190); dum("kasarna", -250, -230); dum("trziste", 190, 0); dum("mlyn", 440, -290); dum("pole", 450, -150); dum("pole", 450, -40); dum("vez", -380, -40); dum("vez", 340, -400);
+    for(const q of [[-160,-340],[-330,-370],[-430,-190],[-190,20],[80,10],[310,60],[-60,-420],[470,60],[-300,60]]) dum("domek", q[0], q[1]);
+    const jed = (k, x, z) => { const u = pridejJednotku(k, 0, X+x, Z+z); u.mlhaSkryt = false; u.stav = "stoj"; return u; };
+    /* vojsko: v čele král, pak rytíři, pěšáci a lučištníci */
+    const rad = (k, x, n, r) => { for(let i = 0; i < n; i++){ const u = jed(k, x, 215+(i-(n-1)/2)*r); this.vojsko.push({u, x, z: u.y}); } };
+    rad("kral", 0, 1, 0); rad("jezdec", -120, 3, 72); rad("hrdina", -230, 3, 70); for(let i = 0; i < 4; i++) rad("vojak", -330-i*66, 4, 50); for(let i = 0; i < 3; i++) rad("lukostrelec", -610-i*62, 4, 50);
+    for(const q of [[-110,-20],[130,-90],[330,-90],[-260,-120],[440,-95]]) jed("vesnican", q[0], q[1]).toulka = {x: X+q[0], y: Z+q[1], t: Math.random()*4};
+    G.ents = G.jednotky.concat(G.budovy, G.zdroje); G.sel = []; G.pocasi = "jasno"; return true;
+  },
+  /* vesnice stojí na rovině, ne na úpatí hory */
+  srovnej(X, Z){ const sl = KRAJ.sl, d = KRAJ.tTeren.image.data, f = THREE.DataUtils.toHalfFloat; for(let y = 0; y < KRAJ.ra; y++) for(let x = 0; x < sl; x++){ const i = y*sl+x, k = hladce(420, 640, Math.max(Math.abs(x*40+20-X)*.62, Math.abs(y*40+20-Z+20))); if(k >= 1) continue; const h = KRAJ.hora ? KRAJ.hora[i] : 0; if(h > 0){ KRAJ.vys[i] -= h*(1-k); KRAJ.hora[i] = h*k; d[i*4] = f(KRAJ.vys[i]); d[i*4+2] = f(THREE.DataUtils.fromHalfFloat(d[i*4+2])*k); d[i*4+3] = f(THREE.DataUtils.fromHalfFloat(d[i*4+3])*k); } } KRAJ.tTeren.needsUpdate = true; },
+  krok(dt){
+    this.cas += dt; const t = this.cas, D = 1950; G.cas = 551+7*Math.sin(t*.03); G.pauza = false;
+    for(const v of this.vojsko){ let p = (v.x+t*44+900) % D; if(p < 0) p += D; v.u.x = this.X-1050+p; v.u.y = v.z+Math.sin(p*.0026)*34; v.u.smer = 1; }
+    for(const u of G.jednotky){ const o = u.toulka; if(!o) continue; o.t -= dt; if(o.t <= 0){ o.t = 2+Math.random()*4; o.c = Math.random() < .6 ? {x: o.x+(Math.random()-.5)*110, y: o.y+(Math.random()-.5)*60} : null; } if(o.c){ const dx = o.c.x-u.x, dy = o.c.y-u.y, d = Math.hypot(dx, dy); if(d < 3) o.c = null; else { u.x += dx/d*34*dt; u.y += dy/d*34*dt; } } }
+    const sir = R3.W/Math.max(1, R3.H), K = this.k; K.az = .16+.24*Math.sin(t*.045); K.d = 980+60*Math.sin(t*.06); K.sk = .43+.03*Math.sin(t*.05); K.h = 30; const po = sir > 1.1 ? 210 : 40; K.x = this.X-po*Math.cos(K.az); K.z = this.Z-20+po*Math.sin(K.az);
+  }
+};
+if(JE_UKAZKA){
+  const kameraHry = R3.kamera, videtHry = R3.videt, svetloHry = R3.svetlo;
+  /* kamera i dotaz „je to vidět?" jsou stejné jako ve filmu */
+  FILM.k = UKAZKA.k; const jakoFilm = f => function(){ const h = FILM.hraje; FILM.hraje = true; try{ return f.apply(this, arguments); }finally{ FILM.hraje = h; } };
+  R3.kamera = jakoFilm(kameraHry); R3.videt = jakoFilm(videtHry); R3.kresliZnacky = jakoFilm(R3.kresliZnacky); const sv = jakoFilm(svetloHry);
+  R3.svetlo = function(){ sv.call(this); U3.uOparSila.value = .36; U3.uOpar.value.setRGB(1.0, .50, .24); this.sv.sl.intensity *= 1.18; };
+  R3.hlidejRychlost = function(dt){
+    const m = UKAZKA.mer; m.s += dt; m.n++; if(m.s < 2.5) return; const p = m.s/m.n; m.s = m.n = 0; if(this.cas < 4 || p < .055){ m.zle = Math.max(0, m.zle-1); return; }
+    if(++m.zle < 2) return; m.zle = 0; if(this.mereni > .75) this.mereni = .72; else if(this.sv.sl.castShadow) this.sv.sl.castShadow = false; else { UKAZKA.stoji = true; UKAZKA.hlas("pomalu"); }
+  };
+  ulozSamo = function(){}; zprava = function(){}; zvuk = function(){};
+  let bezi = false, posl = 0, sn = 0;
+  tik = function(t){
+    requestAnimationFrame(tik); if(!bezi || UKAZKA.stoji){ posl = 0; R3.posl = 0; return; } if(posl && t-posl < 30) return; const dt = posl ? Math.min(.1, (t-posl)/1000) : .016; posl = t;
+    try{ UKAZKA.krok(dt); R3.snimek(t); if(++sn === 4) UKAZKA.hlas("hotovo"); }catch(e){ bezi = false; console.error("ukázka:", e); UKAZKA.hlas("pomalu"); }
+  };
+  window.addEventListener("load", () => setTimeout(() => { try{ bezi = UKAZKA.start(); }catch(e){ console.error("ukázka:", e); UKAZKA.hlas("pomalu"); } }, 60));
+}else{
+  window.addEventListener("load", () => setTimeout(() => MENU3D.zapni(), 900));
+  /* na nízké obrazovce se spodní tlačítko překrývalo s patičkou */
+  const st = document.createElement("style"); st.textContent = "@media (max-height:760px) and (min-width:900px){#menuObsah{zoom:.84}}@media (max-height:620px) and (min-width:900px){#menuObsah{zoom:.7}}"; document.head.appendChild(st);
+}
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -53222,6 +53330,8 @@ VERZE = "v134";
 /* v135 – PŘÍRODA A VÝBUCHY (p53): hory, řeky, mosty, vodopády, zvířata, oheň –
    vše jen na pohled. Mnich léčí 6 životů za vteřinu místo 17 (p48). */
 VERZE = "v135";
+/* v136 – 3D MENU (p54): živá vesnička za hlavním menu, v odděleném okénku. */
+VERZE = "v136";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
