@@ -37701,6 +37701,8 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🎵 Film s Vltavou</b> – k filmu z bitvy hraje Smetanova Vltava. Město roste od svítání a stavitelé běhají s dřevem, pak přijdou bouřlivé bitvy, nová scéna Zkáza města v plamenech a nakonec pád krále v úplném tichu (jen ve 3D)<br>
+    • <b>⚡ Velké bitvy bez sekání</b> – když je na obrazovce hodně jednotek, hra běží plynuleji a obraz zůstává ostrý<br>
     • <b>🌅 Živé 3D menu</b> – za hlavním menu stojí tvoje vesnice při západu slunce a pochoduje kolem ní vojsko s králem. Národ se řídí podle tvojí ikonky (na počítači se zapnutým 3D)<br>
     • <b>🏔️ Hory, řeky a vodopády</b> – zasněžené štíty, říčky s mosty a vodopády. Na mapě světa najdeš Himálaj, Andy i Alpy! Projdeš všude, je to jen na pohled (jen ve 3D)<br>
     • <b>🐧 Zvířata v krajině</b> – hejna ptáků, dravci, motýli, zajíci, tučňáci na ledu, ryby, delfíni a velryby v moři (jen ve 3D)<br>
@@ -41968,7 +41970,7 @@ jdiK = function(e, tx, ty, dt, odstup){
   /* vidím na cíl přímo? Pak žádnou cestu nepotřebuju.
      (cestaVolnaBudov = terén + budovy; viz p41 „VESNIČAN NEUMÍ NAJÍT BRÁNU" –
      cestaPoZemi samotné zdi/budovy nezná, tak by šel narovinu do zdi.) */
-  if(cestaVolnaBudov(e.x, e.y, tx, ty, e)){
+  if(volnoKCili(e, tx, ty)){
     e.cesta = null;
     return jdiKPredObchazenim(e, tx, ty, dt, odstup);
   }
@@ -41991,7 +41993,7 @@ jdiK = function(e, tx, ty, dt, odstup){
     let b = e.cesta[e.cestaKrok || 0];
     /* přeskoč body, které už máme za sebou nebo na které vidíme */
     while(b && (dist2(e.x, e.y, b.x, b.y) < 26 ||
-               (e.cesta[(e.cestaKrok||0)+1] &&
+               (e.cesta[(e.cestaKrok||0)+1] && !(e.cestaKouk > G.cas && e.cestaKouk-G.cas < .3) && ((e.cestaKouk = G.cas+.1), true) &&
                 cestaVolnaBudov(e.x, e.y, e.cesta[(e.cestaKrok||0)+1].x, e.cesta[(e.cestaKrok||0)+1].y, e)))){
       e.cestaKrok = (e.cestaKrok || 0) + 1;
       b = e.cesta[e.cestaKrok];
@@ -47811,7 +47813,8 @@ class Davka {
     if(mat.stin) this.uzel.customDepthMaterial = mat.stin;
     if(o.silueta){
       this.uzel.renderOrder = .3;
-      this.sil = new THREE.Mesh(this.uzel.geometry, o.silueta); this.sil.frustumCulled = false; this.sil.matrixAutoUpdate = false; this.sil.renderOrder = .2;
+      /* obrys i stín (o.lehky) se kreslí z lehkého modelu, viz část 86 */
+      this.sil = new THREE.Mesh(this.uzel.geometry, o.silueta); if(o.lehky){ this.uzel.castShadow = false; this.sil.castShadow = true; o.silueta.shadowSide = mat.shadowSide == null ? mat.side : mat.shadowSide; if(mat.stin) this.sil.customDepthMaterial = mat.stin; } this.sil.frustumCulled = false; this.sil.matrixAutoUpdate = false; this.sil.renderOrder = .2;
     }
     this.zvetsi(this.kap);
     (o.scena || R3.scena).add(this.uzel);
@@ -47831,7 +47834,11 @@ class Davka {
     this.buf = b;
     const st = this.uzel.geometry;
     this.uzel.geometry = g;
-    if(this.sil) this.sil.geometry = g;
+    if(this.sil){
+      let l = g; const s2 = this.sil.geometry;
+      if(this.o.lehky){ l = new THREE.InstancedBufferGeometry(); for(const k in this.o.lehky.attributes) l.setAttribute(k, this.o.lehky.attributes[k]); l.setIndex(this.o.lehky.index); for(const k of ["iA","iB","iC","iD"]) l.setAttribute(k, g.attributes[k]); }
+      this.sil.geometry = l; if(this.o.lehky && s2 && s2.attributes.iA) s2.dispose();
+    }
     /* společné vrcholy necháme být, zahodíme jen starý seznam kusů */
     if(st && st.attributes.iA) st.dispose();
   }
@@ -47842,7 +47849,7 @@ class Davka {
     return (this.n++)*16;
   }
   hotovo(){
-    this.uzel.geometry.instanceCount = this.n;
+    this.uzel.geometry.instanceCount = this.n; if(this.sil) this.sil.geometry.instanceCount = this.n;
     this.uzel.visible = this.n > 0;
     if(this.sil) this.sil.visible = this.n > 0 && !this.o.bezSil;
     if(this.n){
@@ -49317,7 +49324,7 @@ R3.postavPovrch = function(){
   for(let z = 0, i = 0; z < NZ; z++) for(let x = 0; x < NX; x++){ const a = z*(NX+1)+x, b = a+1, c = a+NX+1, d = c+1; ix[i++] = a; ix[i++] = c; ix[i++] = b; ix[i++] = b; ix[i++] = c; ix[i++] = d; }
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(p, 3)); g.setAttribute("normal", new T.BufferAttribute(new Float32Array(p.length).fill(1), 3)); g.setIndex(new T.BufferAttribute(ix, 1));
   this.sit = {NX, NZ};
-  const Z = this.uZem = {tTeren: {value: null}, tPuda: {value: null}, tSum: {value: null}, uSvet: {value: new T.Vector2()}, uSit: {value: new T.Vector3()}};
+  const Z = this.uZem = {tTeren: {value: null}, tPuda: {value: null}, tSum: {value: null}, uSvet: {value: new T.Vector2()}, uSit: {value: new T.Vector3()}, uOkraj: {value: new T.Vector4()}};
   const m = new T.MeshLambertMaterial();
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U3, Z);
@@ -49331,11 +49338,11 @@ R3.postavPovrch = function(){
         float hz = tv.r + smoothstep(1.0, 2.4, tv.b)*(texture2D(tSum, pz*0.0061).b - 0.5)*30.0;
         vec3 transformed = vec3(pz.x, hz, pz.y); vSvet = transformed;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\n" + GLSL_SPOL + GLSL_MLHA + GLSL_ZEM_SPOL + "varying vec3 vSvet; vec3 nZeme;\nfloat vh(vec2 p){ return texture2D(tTeren, p/uSvet).r; }")
+      .replace("#include <common>", "#include <common>\n" + GLSL_SPOL + GLSL_MLHA + GLSL_ZEM_SPOL + "uniform vec4 uOkraj; varying vec3 vSvet; vec3 nZeme;\nfloat vh(vec2 p){ return texture2D(tTeren, p/uSvet).r; }")
       .replace("#include <color_fragment>", `
         vec2 p = vSvet.xz;
         vec4 okn = texture2D(tOkno, (p - uOkno.xy)*uOkno.zw);
-        if(okn.r < 0.015 || p.x < 0.0 || p.y < 0.0 || p.x > uSvet.x || p.y > uSvet.y){ gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        if(okn.r < 0.015 || p.x < 0.0 || p.y < 0.0 || p.x > uSvet.x || p.y > uSvet.y){ gl_FragColor = vec4(uOkraj.rgb, 1.0); return; }   /* ve hře tma, ve filmu opar */
         vec4 T = texture2D(tTeren, p/uSvet), B = texture2D(tPuda, p/uSvet);
         vec4 n1 = texture2D(tSum, p*0.00041), n2 = texture2D(tSum, p*0.0017 + 0.31), n3 = texture2D(tSum, p*0.0079 + 0.17);
         vec4 n4 = texture2D(tSum, mat2(0.8,0.6,-0.6,0.8)*p*0.031);
@@ -49377,7 +49384,8 @@ R3.postavPovrch = function(){
         diffuseColor.rgb = c;
         totalEmissiveRadiance += c*uLampa*okn.g;`)
       .replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix*vec4(nZeme, 0.0)).xyz);")
-      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n gl_FragColor.rgb = mlhaValky(gl_FragColor.rgb, okn, vSvet);");
+      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n gl_FragColor.rgb = mlhaValky(gl_FragColor.rgb, okn, vSvet);")
+      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n if(uOkraj.a > 0.0) gl_FragColor.rgb = mix(uOkraj.rgb, gl_FragColor.rgb, smoothstep(0.0, 170.0, min(min(p.x, p.y), min(uSvet.x - p.x, uSvet.y - p.y)) + (n2.r - 0.5)*90.0));");
   };
   m.customProgramCacheKey = () => "r3zem";
   const u = this.zemUzel = new T.Mesh(g, m); u.frustumCulled = false; u.receiveShadow = true; u.renderOrder = .5; u.matrixAutoUpdate = false; this.scena.add(u);   // země až po panáčcích a stromech: co je za nimi, se nepočítá
@@ -51505,16 +51513,61 @@ FILM.sestav = function(){
   const U = this.useky.slice().sort((a, b) => a.od-b.od), kr = U.filter(u => u.kral), fin = kr.length ? kr[kr.length-1] : U[U.length-1], sc = [];
   /* rychlost přehrávání: u krále normálně a pak zpomaleně, bitvy zrychleně */
   const delka = u => u === fin ? 21 : (u.do-u.od)/(u.kral ? 1.35 : 1.7)+.4;
-  let zbyva = this.STROP-7-(this.domy.size > 3 ? 17 : 6)-(fin ? 21 : 0);
+  const rust = this.domy.size > 3 ? 36 : 8, zk = this.zkazaKoho(); let zbyva = this.STROP-13-rust-(fin ? 21 : 0)-(zk ? zk.d : 0);
   const vyb = new Set();
   for(const u of kr) if(u !== fin && zbyva-delka(u) > 0){ vyb.add(u); zbyva -= delka(u); }
-  const zb = U.filter(u => u !== fin && !vyb.has(u)), sk = u => { let s = u.body; for(const v of vyb) if(Math.abs(v.od-u.od) < 30) s *= .6; return s; };
+  const zb = U.filter(u => u !== fin && !vyb.has(u)), sk = u => { let s = u.body*(1+Math.min(1, u.zboreno*.15)); for(const v of vyb) if(Math.abs(v.od-u.od) < 30) s *= .6; return s; };
   while(zb.length){ zb.sort((a, b) => sk(b)-sk(a)); const u = zb.shift(); if(delka(u) > zbyva) continue; vyb.add(u); zbyva -= delka(u); }
-  sc.push({typ: "rust", d: this.domy.size > 3 ? 17 : 6});
+  sc.push({typ: "rust", d: rust});
   for(const u of U) if(vyb.has(u)) sc.push({typ: u.kral ? "kral" : "bitva", u, d: delka(u), rych: u.kral ? 1.35 : 1.7});
+  if(zk) sc.push({typ: "zkaza", d: zk.d, z: zk});
   if(fin) sc.push({typ: "finale", u: fin, d: 21});
-  sc.push({typ: "konec", d: 7});
+  sc.push({typ: "konec", d: 12.6});
   return sc;
+};
+
+/* Čí město dopadlo nejhůř? Počítá se jen to, co opravdu zbořili nepřátelé,
+   tedy ne domy, které zmizely až s pádem krále. */
+FILM.zkazaKoho = function(){
+  const kr = {}; for(const u of this.useky) if(u.kral) kr[u.kral.side] = u.kral.c; const S = {};
+  for(const d of this.domy.values()){ const k = this.lide.get(d.id); if(!k || !BUD[k.kind] || BUD[k.kind].zed || !d.hot || !d.konec || k.side < 0 || kr[k.side] !== undefined && d.konec >= kr[k.side]-.3) continue; (S[k.side]||(S[k.side] = [])).push(d); }
+  let n = null; for(const i in S) if(S[i].length >= 4 && (!n || S[i].length > n.D.length)) n = {side: +i, D: S[i]}; if(!n) return null;
+  /* nejhustší místo zkázy */
+  let nej = null, nv = 0; for(const d of n.D){ const k = this.lide.get(d.id); let v = 0; for(const q of n.D){ const o = this.lide.get(q.id); if(Math.hypot(o.x-k.x, o.y-k.y) < 620) v++; } if(v > nv){ nv = v; nej = k; } }
+  n.D = n.D.filter(q => { const o = this.lide.get(q.id); return Math.hypot(o.x-nej.x, o.y-nej.y) < 620; }).sort((a, b) => a.konec-b.konec).slice(-26); if(n.D.length < 4) return null;
+  n.x = n.D.reduce((a, q) => a+this.lide.get(q.id).x, 0)/n.D.length; n.y = n.D.reduce((a, q) => a+this.lide.get(q.id).y, 0)/n.D.length;
+  const c0 = n.D[0].konec; n.zbyle = [...this.domy.values()].filter(d => { const k = this.lide.get(d.id); return k && !n.D.includes(d) && d.hot && d.hot <= c0 && !(d.konec && d.konec < c0) && Math.hypot(k.x-n.x, k.y-n.y) < 900; }).slice(0, 90);
+  const v = [...(G.vitezneTymy||[])]; n.kdo = G.hraci.findIndex((h, i) => i !== n.side && v.includes(h.tym) && jeNepritel(i, n.side)); if(n.kdo < 0) n.kdo = G.hraci.findIndex((h, i) => i !== n.side && jeNepritel(i, n.side)); if(n.kdo < 0) return null;
+  n.d = Math.min(22, 10+n.D.length*.9); return n;
+};
+
+/* ============================================================
+   VLTAVA  (v137) – „dej tam k tomu videu hudbu vltavu"
+   Bedřich Smetana: Vltava, nahrávka Musopen Symphony (volné dílo).
+   Tři kousky: 1. hlavní melodie, když město roste, 2. Svatojánské proudy
+   k bitvám a zkáze – v nahrávce na 125. vteřině náhle ztichnou, a přesně tam
+   se zpomalí čas a padne král, 3. vítězný konec se dvěma závěrečnými údery.
+   Soubory leží vedle hry a stáhnou se, až když partie skončí.
+   ============================================================ */
+const VLTAVA = {
+  A: [null, null, null], jde: -1, vyp: false, TICHO: 125, casy: [],
+  nacti(){
+    if(this.nacteno) return; this.nacteno = 1; const z = location.protocol === "file:" ? "https://luciehavrankovacz-hub.github.io/zeme-nunisku/" : "";
+    for(let i = 0; i < 3; i++){ const a = this.A[i] = new Audio(); a.preload = "auto"; a.src = z+"vltava-"+(i+1)+".mp3"; a.zdroj = a.src;
+      fetch(a.zdroj).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => { const u = URL.createObjectURL(new Blob([b], {type: "audio/mpeg"})); if(this.jde === i && !a.paused){ const t = a.currentTime; a.src = u; a.currentTime = t; a.play().catch(() => {}); } else a.src = u; a.hotovo = 1; }).catch(() => { a.chybi = 1; }); }
+  },
+  /* telefon dovolí hudbu jen po klepnutí, tak se při klepnutí na film „odemknou" všechny tři */
+  odemkni(){ for(const a of this.A){ a.muted = true; const p = a.play(); if(p) p.then(() => { if(this.A[this.jde] !== a) a.pause(); a.muted = false; }).catch(() => { a.muted = false; }); else a.muted = false; } },
+  hraj(i, od){
+    this.zeslab(this.jde); this.jde = i; const a = this.A[i]; if(!a) return; clearInterval(a.st); a.volume = 1; a.muted = false; try{ a.currentTime = Math.max(0, od||0); }catch(e){}
+    if(!this.vyp && !FILM.stoji){ const p = a.play(); if(p) p.catch(() => {}); }
+  },
+  zeslab(i, dob){ const a = this.A[i]; if(!a || a.paused) return; clearInterval(a.st); a.st = setInterval(() => { const v = a.volume-.05/(dob||1.2); if(v <= 0){ a.pause(); a.volume = 1; clearInterval(a.st); } else a.volume = v; }, 50); },
+  /* kde má být skladba, když do zpomalení zbývá `zb` vteřin filmu */
+  boure(zb){ const od = klam(this.TICHO-zb, 0, 126); if(this.jde !== 1) this.hraj(1, od); else if(Math.abs(this.A[1].currentTime-od) > 1.3) this.A[1].currentTime = od; },
+  pauza(p){ const a = this.A[this.jde]; if(!a) return; if(p || this.vyp) a.pause(); else a.play().catch(() => {}); },
+  konec(){ for(let i = 0; i < 3; i++) this.zeslab(i, .6); this.jde = -1; },
+  chybi(){ return this.A.some(a => !a || a.chybi && a.error); }
 };
 
 /* ============================================================
@@ -51563,6 +51616,43 @@ FILM.nastavRust = function(k){
   }
   return pad;
 };
+/* panáček jen do filmu (stavitelé, útočníci, prchající) */
+FILM.figura = function(kind, side, x, y){ const J = JED[kind]; return {id: 9e6+(this.figN = (this.figN||0)+1), druh: "jednotka", kind, side, vel: J.vel, r: J.r||J.vel*.3, maxHp: 100, hp: 100, x, y, hotova: true, tx: 0, ty: 0, mrtvy: false, mlhaSkryt: false, naPalube: false, cd: 0, kouzlo: 0, rych: 70+Math.random()*30}; };
+/* popojde k místu; vrátí true, když už tam je */
+FILM.popojdi = function(h, x, y, dt, rych){ const dx = x-h.x, dy = y-h.y, d = Math.hypot(dx, dy), k = rych*dt; if(d <= k+2) return true; let nx = h.x+dx/d*k, ny = h.y+dy/d*k; if(TEREN.pripraven && !TEREN.sucho(nx, ny)) return true; h.x = nx; h.y = ny; return false; };
+/* „jak se krasne ze zacatku staci mesto": po ulicích běhají stavitelé, nosí dřevo a kladivem buší do rozestavěných domů */
+FILM.stavitele = function(dt){
+  const s = this.scena, St = this.B.filter(b => !b.hotova && b.side === G.ja), chce = Math.min(14, 4+(this.B.length*.6|0)); const F = s.lide||(s.lide = []);
+  while(F.length < chce){ const a = F.length*2.4, h = this.figura("vesnican", G.ja, s.x+Math.cos(a)*(110+F.length*9), s.y+Math.sin(a)*(110+F.length*9)); if(TEREN.pripraven && !TEREN.sucho(h.x, h.y)){ h.x = s.x; h.y = s.y+90; } h.a = a; F.push(h); }
+  F.forEach((h, i) => {
+    const b = St.length && i%4 !== 3 ? St[i%St.length] : null; h.tezi = false;
+    if(b){ const a = i*2.4; h.naklad = null; if(this.popojdi(h, b.x+Math.cos(a)*(b.r+16), b.y+Math.sin(a)*(b.r+12)*.8, dt, h.rych*1.7)) h.tezi = true; h.zdrojCache = b; }
+    else{ if(!h.k || this.popojdi(h, h.k[0], h.k[1], dt, h.rych)){ h.ven = !h.ven; h.a += 1.3; const q = h.ven ? s.r*(.7+(i%5)*.1) : 80; h.k = [s.x+Math.cos(h.a)*q, s.y+Math.sin(h.a)*q]; h.naklad = h.ven ? null : {ks: 5, typ: ["drevo", "zelezo", "zlato", "jidlo"][i%4]}; } h.zdrojCache = null; }
+    this.J.push(h);
+  });
+};
+/* „a jak se vsechno nici": město v plamenech – domy padají ve stejném pořadí jako ve hře, jen rychleji za sebou */
+FILM.nastavZkazu = function(dt){
+  const s = this.scena, z = s.z, B = this.B, J = this.J, n = z.D.length, t = this.t, pad = []; B.length = J.length = this.S.length = 0;
+  for(const d of z.zbyle){ const h = this.herec(d.id); if(h && !h.mrtvy){ h.hotova = true; h.postup = 1; h.hp = h.maxHp*(BUD[h.kind].zed ? 1 : klam(1.15-t/s.d, .3, 1)); B.push(h); } }
+  const T = i => 4.2+(s.d-7)*Math.pow(i/Math.max(1, n-1), .8), k = this.k; let cil = null;
+  z.D.forEach((d, i) => {
+    const h = this.herec(d.id); if(!h || h.mrtvy) return; const zb = T(i)-t; h.hotova = true; h.postup = 1; h.hp = h.maxHp*klam(zb/6.5, .05, 1);
+    if(zb <= 0){ h.mrtvy = true; pad.push(h); const y = R3.vyska(h.x, h.y); R3.vybuch(h.x, y+h.vel*.3, h.y, klam(h.vel*.30, 22, 58)); R3.otres = Math.max(R3.otres||0, .55); return; }
+    if(!cil) cil = h; if(zb < 3.4 && Math.random() < dt*1.1){ const a = Math.random()*6.283; R3.vybuch(h.x+Math.cos(a)*h.r*.7, R3.vyska(h.x, h.y)+h.vel*(.2+Math.random()*.4), h.y+Math.sin(a)*h.r*.5, 15, true); this.pip("bum"); }
+    B.push(h);
+  });
+  s.cil = cil;
+  if(!s.voj){ s.voj = []; const dr = ["vojak", "kopijnik", "jezdec", "vojak", "hrdina", "beranidlo"], a0 = Math.atan2((ZAKL[z.kdo]||{y: 0}).y-z.y, (ZAKL[z.kdo]||{x: 0}).x-z.x); for(let i = 0; i < 20; i++){ const a = a0+(i%5-2)*.24, r = 330+(i/5|0)*46, h = this.figura(dr[i%6], z.kdo, z.x+Math.cos(a)*r, z.y+Math.sin(a)*r); if(TEREN.pripraven && !TEREN.sucho(h.x, h.y)) continue; h.q = i; s.voj.push(h); }
+    s.lid = []; for(let i = 0; i < 9; i++){ const h = this.figura("vesnican", z.side, z.x+Math.cos(i*2.4)*90, z.y+Math.sin(i*2.4)*80); h.a = a0+Math.PI+(i-4)*.26; s.lid.push(h); } }
+  const zive = B.filter(h => z.D.some(d => d.id === h.id));
+  for(const h of s.voj){ const m = Math.min(4, zive.length), c = h.q < m*4 ? zive[h.q%m] : null, a = h.q*2.1; h.bojuje = false; if(!c){ const q = this.lide.get(z.D[h.q%n].id); this.popojdi(h, q.x+Math.cos(a)*(q.r+46), q.y+Math.sin(a)*(q.r+46), dt, h.rych); continue; } h.bojuje = this.popojdi(h, c.x+Math.cos(a)*(c.r+20), c.y+Math.sin(a)*(c.r+16)*.8, dt, h.rych*1.8); }
+  if(t > 2.2) for(const h of s.lid) this.popojdi(h, z.x+Math.cos(h.a)*1200, z.y+Math.sin(h.a)*1200, dt, h.rych*1.7);
+  J.push(...s.voj, ...s.lid);
+  /* padající šípy a kameny: jiskry a popel ve větru nad celým městem */
+  if(Math.random() < dt*16){ const a = Math.random()*6.283, q = Math.random()*320, x = z.x+Math.cos(a)*q, y = z.y+Math.sin(a)*q; R3.cast(x, R3.vyska(x, y)+20+Math.random()*60, y, 14+Math.random()*22, 26+Math.random()*34, 0, 2.4+Math.random()*2.6, Math.random() < .6 ? "#ffb04a" : "#6b625c", 2.2, 1, {gr: -4, od: .3}); }
+  return pad;
+};
 /* zvuky filmu – nejvýš pár za vteřinu, ať to není rachot */
 FILM.pip = function(co){ const t = performance.now(), m = this.zv||(this.zv = {}); if(t-(m[co]||0) < (co === "bum" ? 260 : 170)) return; m[co] = t; try{ zvuk(co); }catch(e){} };
 
@@ -51609,6 +51699,17 @@ FILM.stred = function(u, blizko){
   for(const h of this.J){ const d = Math.hypot(h.x-cx, h.y-cz); if(d > (blizko ? 420 : 620)) continue; const v = h.bojuje ? 1 : .06; x += h.x*v; z += h.y*v; w += v; }
   const p = 1.2; x += u.x*p; z += u.y*p; w += p; return [x/w, z/w];
 };
+/* Z které strany je na místo nejlíp vidět? Zkusí pár úhlů a vybere ten, kde mezi kamerou
+   a dějem nestojí stromy ani domy – a u kraje světa ten, který míří dovnitř mapy. */
+FILM.uhel = function(x, z, az, sk){
+  const s = this.scena, tg = Math.tan(sk), L = Math.min(700, 140/tg+40), P = []; R3.zdrojeVOkoli(x, z, L, q => { if(q.typ === "drevo") P.push([q.x-x, q.y-z, 34, 125, 1]); }); for(const b of this.B) P.push([b.x-x, b.y-z, b.r+14, b.vel*.95, 2]);
+  let nej = az, nv = 1e9; for(const o of [0, .4, -.4, .8, -.8, 1.25, -1.25, 1.75, -1.75, 2.3, -2.3, 3]){
+    const a = az+o, si = Math.sin(a), co = Math.cos(a); let v = Math.abs(o)*.5; if(s.kraj > .2) v += Math.max(0, Math.abs(Math.atan2(Math.sin(a-s.do), Math.cos(a-s.do)))-.6)*9;
+    for(const p of P){ const d = p[0]*si+p[1]*co; if(d > p[2]*.8 && d < L && Math.abs(p[0]*co-p[1]*si) < p[2]+26 && p[3] > d*tg+22) v += p[4]; }
+    if(v < nv){ nv = v; nej = a; }
+  }
+  return nej;
+};
 FILM.jed = function(x, z, r, dt, rych){ const k = this.k, q = Math.min(1, dt*(rych||1.6)); k.x += (x-k.x)*q; k.z += (z-k.z)*q; k.r += (r-k.r)*q; k.d = k.r/.268; };
 FILM.skok = function(x, z, r, az, sk){ const k = this.k; k.x = x; k.z = z; k.r = r; k.d = r/.268; k.az = az; k.sk = sk; R3.ox3 = -1e9; R3.rostC = 0; };
 
@@ -51620,23 +51721,23 @@ FILM.pust = function(){
   this.sc = this.sestav(); this.i = -1; this.puv = {}; this.hraje = true; this.stoji = false;
   odhalCelouMapu(); G.sel = []; document.body.classList.add("film"); document.getElementById("konec").classList.remove("zap");
   const h = this.hud(); h.style.display = "block";
-  this.hudbaJela = HUDBA.hraje; this.hudbaV = HUDBA.vyber; HUDBA.zvolSkladbu("stara"); if(!HUDBA.hraje) HUDBA.start();
+  this.hudbaJela = HUDBA.hraje; HUDBA.stop(); VLTAVA.nacti(); VLTAVA.odemkni(); VLTAVA.jde = -1; this.pozadi = R3.scena.background;
   this.tC = performance.now(); this.dalsi();
 };
 FILM.dalsi = function(){
   this.i++; const s = this.scena = this.sc[this.i]; if(!s) return this.stop();
   this.t = 0; this.nadDo = 0; s.sm = this.i%2 ? 1 : -1; this.cerna(1);
   /* kamera se dívá směrem do mapy, ať v záběru není černý kraj světa */
-  { const X = s.u ? s.u.x : (ZAKL[G.ja]||{x: SVET_W/2}).x, Y = s.u ? s.u.y : (ZAKL[G.ja]||{y: SVET_H/2}).y, a = (X-SVET_W/2)/SVET_W, b = (Y-SVET_H/2)/SVET_H; s.kraj = klam(Math.max(Math.abs(a), Math.abs(b))*2.6-.5, 0, 1); s.do = Math.atan2(a, b); s.az0 = s.kraj > .2 ? s.do+s.sm*-.35 : (this.i*2.1)%6.283; } const E = this.el;
-  E.nad.style.opacity = 0; E.pop.classList.remove("je");
+  { const kd = s.typ === "konec" ? Math.max(0, G.hraci.findIndex(h => [...(G.vitezneTymy||[])].includes(h.tym))) : G.ja, M = s.u||s.z||ZAKL[kd]||{x: SVET_W/2, y: SVET_H/2}, X = M.x, Y = M.y, a = (X-SVET_W/2)/SVET_W, b = (Y-SVET_H/2)/SVET_H; s.kraj = klam(Math.max(Math.abs(a), Math.abs(b))*2.6-.5, 0, 1); s.do = Math.atan2(a, b); s.az0 = s.kraj > .2 ? s.do+s.sm*-.35 : (this.i*2.1)%6.283; } const E = this.el;
+  this.hudbaScen(s); E.nad.style.opacity = 0; E.pop.classList.remove("je");
   if(s.typ === "rust"){
     this.herci = new Map(); this.J = []; this.B = []; this.S = []; this.leti = []; this.cistScena();
     const z = ZAKL[G.ja]||{x: SVET_W/2, y: SVET_H/2}; let X = 0, Y = 0, n = 0, r = 260;
     s.D = [...this.domy.values()].filter(d => { const k = this.lide.get(d.id); return k && Math.hypot(k.x-z.x, k.y-z.y) < 1000; }).sort((a, b) => a.od-b.od);
     for(const d of s.D){ const k = this.lide.get(d.id); if(k.side === G.ja){ X += k.x; Y += k.y; n++; } } if(n){ X /= n; Y /= n; } else { X = z.x; Y = z.y; }
     for(const d of s.D){ const k = this.lide.get(d.id); if(k.side === G.ja) r = Math.max(r, Math.hypot(k.x-X, k.y-Y)*.72); }
-    s.x = X; s.y = Y; s.r = Math.min(620, r); s.c0 = Math.min(...s.D.map(d => d.od), G.cas); s.c1 = G.cas; this.skok(X, Y, 270, s.kraj > .2 ? s.do-.6 : -.5, .62);
-    this.napis("🎬 Země Ňuňísků", "Velký film o bitvě: "+G.hraci.map(h => h.jm).join(" × ")); this.nadDo = 4.6; s.pop = [5, "🏰 Tak rostlo město hráče "+this.jm(G.ja), ""];
+    s.x = X; s.y = Y; s.r = Math.min(620, r); s.c0 = Math.min(...s.D.map(d => d.od), G.cas); s.c1 = G.cas; this.skok(X, Y, 170, s.kraj > .2 ? s.do-.6 : -.5, .34);
+    this.napis("🎬 Země Ňuňísků", "Velký film o bitvě: "+G.hraci.map(h => h.jm).join(" × ")); this.nadDo = 5; s.pop = [6.2, "🏰 Tak rostlo město hráče "+this.jm(G.ja), ""];
   }else if(s.u){
     const u = s.u; this.naUsek(u); s.t0 = s.typ === "finale" ? Math.max(u.od, u.kral ? u.kral.c-10 : u.do-10) : u.od; if(s.typ === "finale" && !u.kral) s.kc = u.do;
     const st = Object.keys(u.strany).map(Number).filter(i => i >= 0 && G.hraci[i]).sort((a, b) => u.strany[b]-u.strany[a]).slice(0, 3).map(i => this.jm(i)), pl = (n, a, b, c) => n+" "+(n === 1 ? a : (n > 1 && n < 5 ? b : c));
@@ -51644,10 +51745,26 @@ FILM.dalsi = function(){
     if(s.typ === "bitva") s.pop = [.5, (u.kouzlo ? "✨ Kouzlo v bitvě" : (u.zboreno > 2 ? "🔥 Dobývání" : "⚔️ Bitva"))+" · "+this.cas(u.od), st.join(" × ")+(co ? " · "+co : "")];
     else s.pop = [.4, s.typ === "finale" ? "👑 Poslední bitva" : "👑 Král v nebezpečí", "Čas "+this.cas(u.kral ? u.kral.c : u.do)];
     this.nastav(u, s.t0, false); const m = u.kral && s.typ !== "bitva" ? [u.kral.x, u.kral.y] : this.stred(u); this.skok(m[0], m[1], s.typ === "bitva" ? 330 : 300, s.az0, .82);
+  }else if(s.typ === "zkaza"){
+    this.herci = new Map(); this.J = []; this.B = []; this.S = []; this.leti = []; this.cistScena(); const z = s.z, n = z.D.length;
+    this.skok(z.x, z.y, 330, this.uhel(z.x, z.y, s.az0, .60), .60); s.pop = [1, "🔥 Zkáza města hráče "+this.jm(z.side), "V plamenech zmizel"+(n < 5 ? "y "+n+" budovy" : "o "+n+" budov")];
   }else{
-    const v = [...(G.vitezneTymy||[])], jm = G.hraci.filter(h => v.includes(h.tym)).map(h => h.jm); s.r0 = this.k.r;
+    const v = [...(G.vitezneTymy||[])], jm = G.hraci.filter(h => v.includes(h.tym)).map(h => h.jm);
+    /* poslední pohled patří městu vítěze – co z něj zbylo */
+    const vi = G.hraci.findIndex(h => v.includes(h.tym)), D = vi < 0 ? [] : [...this.domy.values()].filter(d => { const k = this.lide.get(d.id); return k && k.side === vi && d.hot && !d.konec; });
+    if(D.length > 2){ this.herci = new Map(); this.J = []; this.S = []; this.leti = []; this.cistScena(); const z = ZAKL[vi]; const bl = D.filter(d => { const k = this.lide.get(d.id); return Math.hypot(k.x-z.x, k.y-z.y) < 900; }), P = bl.length > 2 ? bl : D; this.B = P.map(d => this.herec(d.id)); let X = 0, Y = 0; for(const h of this.B){ X += h.x; Y += h.y; h.hp = h.maxHp; } X /= P.length; Y /= P.length;
+      for(let i = 0; i < 16; i++){ const a = i*2.4, h = this.figura(i%3 ? "vojak" : "vesnican", vi, X+Math.cos(a)*(80+i*9), Y+Math.sin(a)*(80+i*9)); if(!TEREN.pripraven || TEREN.sucho(h.x, h.y)) this.J.push(h); }
+      s.mesto = [X, Y]; this.skok(X, Y, 230, this.uhel(X, Y, s.az0, .42), .42); }
+    s.pop = [5.2, "🎵 Bedřich Smetana: Vltava", "hraje Musopen Symphony"]; this.nadDo = 5;
     this.napis("🏆 "+(jm.join(" a ")||"Konec"), jm.length > 1 ? "vyhráli bitvu o Zemi Ňuňísků" : "vládne celé Zemi Ňuňísků"); this.pip("hotovo");
   }
+};
+/* která část Vltavy patří k scéně. Bouřlivá část se pustí tak, aby její
+   nejdivočejší místo vyšlo těsně před pád krále a pak sama utichla. */
+FILM.hudbaScen = function(s, uz){
+  if(s.typ === "rust") VLTAVA.hraj(0, s.d > 20 ? 0 : 5.5);
+  else if(s.typ === "konec"){ if(VLTAVA.jde !== 2) VLTAVA.hraj(2, 6); }
+  else{ let zb = -(uz||0); for(let i = this.i; i < this.sc.length; i++){ const q = this.sc[i]; if(q.typ === "finale"){ const u = q.u, t0 = Math.max(u.od, u.kral ? u.kral.c-10 : u.do-10); zb += ((u.kral ? u.kral.c : u.do)-1.5-t0)/1.25; break; } if(q.typ === "konec") break; zb += q.d; } VLTAVA.boure(zb); }
 };
 /* jeden snímek filmu; volá se místo obyčejného kreslení */
 FILM.krok = function(dtO){
@@ -51655,40 +51772,51 @@ FILM.krok = function(dtO){
   if(this.nadDo && this.t > this.nadDo){ E.nad.style.opacity = 0; this.nadDo = 0; }
   if(s.pop && this.t > s.pop[0]){ E.popA.textContent = s.pop[1]; E.popB.textContent = s.pop[2]; E.pop.classList.add("je"); s.pop = null; s.popDo = this.t+5; } if(s.popDo && this.t > s.popDo){ E.pop.classList.remove("je"); s.popDo = 0; }
   if(s.typ === "rust"){
-    pad = this.nastavRust(klam((this.t-2.5)/(s.d-4.5), 0, 1)); cas = 200; k.az += kr*.075; const q = hladce(0, s.d-2, this.t); k.sk = .52+.26*q; this.jed(s.x, s.y, 270+(s.r-270)*q, 1, 9);
+    /* svítá, kamera se zvedá od země a krouží; ke konci je vidět celé město v poledním slunci */
+    pad = this.nastavRust(klam((this.t-(s.d > 20 ? 5.6 : 2.5))/(s.d-(s.d > 20 ? 9.5 : 4.5)), 0, 1)); this.stavitele(kr); cas = 6+190*hladce(0, s.d*.8, this.t); k.az += kr*(s.kraj > .2 ? 1.15/s.d : .092); const q = hladce(0, s.d-2, this.t); k.sk = .30+.42*q; this.jed(s.x, s.y, 170+(s.r-170)*q, 1, 9);
+  }else if(s.typ === "zkaza"){
+    /* večer, oheň a popel; střídá se pohled na celé město a zblízka na dům, který zrovna padá */
+    pad = this.nastavZkazu(kr); cas = 562+22*this.t/s.d; const z = s.z, i = this.t < s.d*.30 ? 0 : (this.t < s.d*.52 ? 1 : (this.t < s.d*.74 ? 2 : 3)), c = s.cil;
+    if(i !== s.zab){ s.zab = i; if(i === 1 || i === 2){ const h = c||{x: z.x, y: z.y}; s.kout = [h.x, h.y]; const sk = i === 1 ? .46 : .32; this.skok(h.x, h.y, i === 1 ? 175 : 150, this.uhel(h.x, h.y, s.az0+(i === 1 ? .9 : -1.1)*s.sm*(s.kraj > .2 ? .5 : 1.6), sk), sk); } else if(i === 3) this.skok(z.x, z.y, 260, this.uhel(z.x, z.y, s.az0+.5*s.sm, .52), .52); }
+    if(i === 1 || i === 2) this.jed((c ? c.x : z.x)*.5+s.kout[0]*.5, (c ? c.y : z.y)*.5+s.kout[1]*.5, this.k.r, kr, .8); else this.jed(z.x, z.y, i ? 350 : 270, kr, i ? .35 : .3); k.az += kr*.10*s.sm;
   }else if(s.u){
     const u = s.u, K = u.kral; let t, konec = false;
     if(s.typ === "finale"){
       /* 1. normálně, 2. dvě vteřiny před pádem krále zpomaleně, 3. ticho a pohled na místo */
       const c = K ? K.c : s.kc, a = c-1.5-s.t0, T1 = a/1.25, T2 = T1+1.5/.33;
-      if(this.t < T1) t = s.t0+this.t*1.25; else if(this.t < T2){ t = c-1.5+(this.t-T1)*.33; dt = kr*.33; if(!s.zpom){ s.zpom = 1; HUDBA.stop(); s.tluk = 0; } } else{ t = c+(this.t-T2)*.7; dt = kr*.7; konec = t > u.do; }
-      if(s.zpom && this.t < T2){ s.tluk -= kr; if(s.tluk <= 0){ s.tluk = .62; const a = ac(); if(a && G.hudbaZap !== false) HUDBA.buben(a, true); } }
+      if(this.t < T1) t = s.t0+this.t*1.25; else if(this.t < T2){ t = c-1.5+(this.t-T1)*.33; dt = kr*.33; if(!s.zpom){ s.zpom = 1; VLTAVA.zeslab(VLTAVA.jde, 1.4); s.tluk = .3; } } else{ t = c+(this.t-T2)*.7; dt = kr*.7; konec = t > u.do; }
+      if(s.zpom && this.t < T2){ s.tluk -= kr; if(s.tluk <= 0){ s.tluk = .62; const a = ac(); if(a && !VLTAVA.vyp) HUDBA.buben(a, true); } }
       const h = K ? this.herci.get(K.id) : null, mx = h ? h.x : u.x, mz = h ? h.y : u.y;
       if(this.t < T1*.55) this.jed(mx, mz, 300, kr, 1.4);
-      else{ if(!s.strih){ s.strih = 1; this.skok(mx, mz, 200, h && h.r3 ? h.r3.yaw+.55*s.sm : s.az0, .66); } this.jed(mx, mz, this.t < T2 ? 120 : 210, kr, this.t < T2 ? 1.1 : .5); }
+      else{ if(!s.strih){ s.strih = 1; this.skok(mx, mz, 200, this.uhel(mx, mz, h && h.r3 ? h.r3.yaw+.55*s.sm : s.az0, .5), .66); } this.jed(mx, mz, this.t < T2 ? 120 : 210, kr, this.t < T2 ? 1.1 : .5); }
       k.az += kr*(this.t > T1 && this.t < T2 ? .26 : .11)*s.sm; k.sk += ((this.t > T2 ? .74 : .56)-k.sk)*Math.min(1, kr*.5);
       if(this.t > T2 && !s.padl){ s.padl = 1; const z = K && K.kdo && G.hraci[K.kdo.side]; R3.otres = .8;
-        if(K) this.napis("👑 Král hráče "+this.jm(K.side)+" padl!", z ? "Porazil ho: "+(JED[K.kdo.kind]||BUD[K.kdo.kind]||{jm: ""}).jm+" · "+z.jm : ""); setTimeout(() => { if(!this.hraje || HUDBA.hraje) return; HUDBA.start(); }, 900);
+        if(K) this.napis("👑 Král hráče "+this.jm(K.side)+" padl!", z ? "Porazil ho: "+(JED[K.kdo.kind]||BUD[K.kdo.kind]||{jm: ""}).jm+" · "+z.jm : "");
+        VLTAVA.hraj(2, 0);
         this.pip("bum"); s.d = this.t+6.2; }
       cas = t;
     }else{
-      t = s.t0+this.t*s.rych; dt = kr*s.rych; cas = t; const pul = s.d*.5, m = K ? (() => { const h = this.herci.get(K.id); return h ? [h.x, h.y] : [K.x, K.y]; })() : this.stred(u, s.strih);
-      if(this.t > pul && s.d > 5 && !s.strih){ s.strih = 1; let n = null, nv = -1; for(const h of this.J){ const d = Math.hypot(h.x-m[0], h.y-m[1]); if(d > 380) continue; const v = (h.bojuje ? 90 : 0)+h.vel*.5-d*.12; if(v > nv){ nv = v; n = h; } } s.kdo = n; this.skok(n ? n.x : m[0], n ? n.y : m[1], 185, s.az0+(s.kraj > .2 ? .8 : 2.2)*s.sm, .56); }
-      const c = s.strih && s.kdo && !s.kdo.mrtvy ? [s.kdo.x*.7+m[0]*.3, s.kdo.y*.7+m[1]*.3] : m; this.jed(c[0], c[1], s.strih ? 200 : 290, kr, 1.3); k.az += kr*.12*s.sm; k.sk += ((s.strih ? .55 : .74)-k.sk)*Math.min(1, kr*.6);
+      t = s.t0+this.t*s.rych; dt = kr*s.rych; cas = t; const pul = s.d*(s.d > 8 ? .40 : .5), m = K ? (() => { const h = this.herci.get(K.id); return h ? [h.x, h.y] : [K.x, K.y]; })() : this.stred(u, s.strih);
+      /* třetí záběr: od země, mezi vojáky (nebo u domu, který zrovna dobývají) */
+      if(s.strih === 1 && s.d > 8 && this.t > s.d*.74){ s.strih = 2; let n = null, nv = -1; for(const h of this.B){ const d = Math.hypot(h.x-m[0], h.y-m[1]), v = (1-h.hp/h.maxHp)*400-d*.6; if(!BUD[h.kind].zed && h.hp < h.maxHp*.9 && d < 420 && v > nv){ nv = v; n = h; } } if(!n) for(const h of this.J){ const d = Math.hypot(h.x-m[0], h.y-m[1]), v = (h.bojuje ? 200 : 0)-d; if(d < 380 && v > nv){ nv = v; n = h; } } if(n) s.kdo = n; const c = s.kdo||{x: m[0], y: m[1]}; this.skok(c.x, c.y, n && n.druh === "budova" ? 190 : 150, this.uhel(c.x, c.y, s.az0+(s.kraj > .2 ? -.5 : 4)*s.sm, .34), .32); }
+      if(this.t > pul && s.d > 5 && !s.strih){ s.strih = 1; let n = null, nv = -1; for(const h of this.J){ const d = Math.hypot(h.x-m[0], h.y-m[1]); if(d > 380) continue; const v = (h.bojuje ? 90 : 0)+h.vel*.5-d*.12; if(v > nv){ nv = v; n = h; } } s.kdo = n; const X = n ? n.x : m[0], Y = n ? n.y : m[1]; this.skok(X, Y, 185, this.uhel(X, Y, s.az0+(s.kraj > .2 ? .8 : 2.2)*s.sm, .5), .56); }
+      const c = s.strih && s.kdo && !s.kdo.mrtvy ? [s.kdo.x*.7+m[0]*.3, s.kdo.y*.7+m[1]*.3] : m; this.jed(c[0], c[1], s.strih ? (s.strih === 2 ? 165 : 200) : 290, kr, 1.3); k.az += kr*.12*s.sm; k.sk += ((s.strih ? (s.strih === 2 ? .36 : .55) : .74)-k.sk)*Math.min(1, kr*.6);
     }
-    pad = this.nastav(u, t, konec); cas = klam(cas, 0, 1e9);
-  }else{ k.az += kr*.10; this.jed(k.x, k.z, 420, kr, .3); k.sk += (.70-k.sk)*kr*.4; dt = kr; this.S.length = 0; cas = (this.casP||200); for(const h of this.J) h.bojuje = h.tezi = false;
+    pad = this.nastav(u, t, konec); if(pad.some(h => h.druh === "budova")) R3.otres = Math.max(R3.otres||0, .5); cas = klam(cas, 0, 1e9);
+  }else{ k.az += kr*.10; if(s.mesto) this.jed(s.mesto[0], s.mesto[1], 360, kr, .16); else this.jed(k.x, k.z, 420, kr, .3); k.sk += ((s.mesto ? .56 : .70)-k.sk)*kr*(s.mesto ? .18 : .4); dt = kr; this.S.length = 0; cas = s.mesto ? 566+Math.min(22, this.t*1.8) : (this.casP||200); for(const h of this.J) h.bojuje = h.tezi = false;
     if(Math.random() < kr*5){ const x = k.x+(Math.random()-.5)*420, z = k.z+(Math.random()-.5)*300, y = R3.vyska(x, z)+130+Math.random()*90, b = ["#ffd447","#ff8ad0","#8ef0a0","#8ecaff"][Math.random()*4|0]; for(let i = 0; i < 26; i++){ const a = Math.random()*6.283, w = Math.random()*2-1, v = 75+Math.random()*45, q = Math.sqrt(1-w*w); R3.cast(x, y, z, Math.cos(a)*q*v, w*v, Math.sin(a)*q*v, 10, b, 1.1, 1, {gr: 55, od: .9}); } this.pip("luk"); } }
   this.casP = cas; this.kresli(cas, dt, dtO, pad);
   /* zatmívání mezi scénami */
-  const c = this.t < .45 ? 1-this.t/.45 : (this.t > s.d-.4 ? (this.t-s.d+.4)/.4 : 0); this.cerna(s.typ === "konec" && this.t < 1 ? 0 : klam(c, 0, 1));
+  const c = this.t < .45 ? 1-this.t/.45 : (this.t > s.d-.4 ? (this.t-s.d+.4)/.4 : 0); this.cerna(s.typ === "konec" && this.t < 1 && !s.mesto ? 0 : klam(s.typ === "konec" && this.t > s.d-1.6 ? (this.t-s.d+1.6)/1.3 : (s.typ === "rust" && this.t < 2 ? 1-this.t/2 : c), 0, 1));
   const cel = this.sc.reduce((a, q) => a+q.d, 0), hot = this.sc.slice(0, this.i).reduce((a, q) => a+q.d, 0)+Math.min(this.t, s.d); E.cara.style.width = (100*hot/cel)+"%";
   if(this.t >= s.d) this.dalsi();
 };
 /* na okamžik se hře podstrčí herci místo opravdových panáčků, vykreslí se a hned se všechno vrátí */
 FILM.kresli = function(cas, dt, dtO, pad){
   const p = {j: G.jednotky, b: G.budovy, s: G.strely, c: G.cas, z: G.zoom, sel: G.sel, pz: G.pauza, ml: MLHA.zap, po: G.pocasi};
-  G.jednotky = this.J; G.budovy = this.B; G.strely = this.S; G.cas = cas; G.zoom = R3.H/(2*.268*this.k.d); G.sel = []; G.pauza = false; MLHA.zap = false; if(this.scena && this.scena.typ === "rust") G.pocasi = "jasno";
+  G.jednotky = this.J; G.budovy = this.B; G.strely = this.S; G.cas = cas; G.zoom = R3.H/(2*.268*this.k.d); G.sel = []; G.pauza = false; MLHA.zap = false; if(this.scena && !this.scena.u) G.pocasi = "jasno";
+  /* obrysy schovaných panáčků do filmu nepatří a za krajem světa je obloha, ne tma */
+  if(R3.matSil) R3.matSil.colorWrite = false; { const t = cas%CYKLUS_DN, v = t < DEN_S ? hladce(470, 588, t) : 0, n = nocFaktor(), c = mix3(mix3([.62, .78, .90], [.74, .60, .47], v), [.05, .08, .17], n); (this.nebe||(this.nebe = new THREE.Color())).setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace); R3.scena.background = this.nebe; R3.uZem.uOkraj.value.set(c[0], c[1], c[2], 1); }
   this.dtO = dtO; R3.posl = performance.now()-Math.max(.00001, dt)*1000;
   try{ if(pad.length) for(const h of pad){ this.pip(h.druh === "budova" ? "bum" : "sek"); R3.zmizel(h); } snimekPredFilmem.call(R3, performance.now()); }
   finally{ G.jednotky = p.j; G.budovy = p.b; G.strely = p.s; G.cas = p.c; G.zoom = p.z; G.sel = p.sel; G.pauza = p.pz; MLHA.zap = p.ml; G.pocasi = p.po; }
@@ -51700,7 +51828,7 @@ R3.snimek = function(t){
 };
 FILM.stop = function(){
   if(!this.hraje) return; this.hraje = false; this.scena = null; document.body.classList.remove("film"); this.hud().style.display = "none"; this.cistScena(); this.herci = null;
-  HUDBA.stop(); HUDBA.zvolSkladbu(this.hudbaV); if(this.hudbaJela) HUDBA.start(); R3.posl = 0;
+  if(R3.matSil) R3.matSil.colorWrite = true; R3.scena.background = this.pozadi||null; R3.uZem.uOkraj.value.set(0, 0, 0, 0); VLTAVA.konec(); if(this.hudbaJela) HUDBA.start(); R3.posl = 0;
   for(const u of this.useky) for(const f of u.snimky) f.m = null;
   document.getElementById("konec").classList.add("zap"); const b = document.getElementById("bZpetNaVysledky"); if(b) b.style.display = "none"; const f = document.getElementById("bFilm"); if(f) f.textContent = "🎬 PUSTIT ZNOVU";
 };
@@ -51711,10 +51839,11 @@ FILM.napis = function(a, b){ const E = this.el; E.nadA.textContent = a; E.nadB.t
 FILM.hud = function(){
   let d = document.getElementById("film"); if(d) return d;
   d = document.createElement("div"); d.id = "film";
-  d.innerHTML = '<div class="pruh a"></div><div class="pruh b"></div><div class="cerna"></div><div class="nad"><b></b><span></span></div><div class="pop"><b></b><span></span></div><div class="cara"><i></i></div><div class="tl"><button class="papirBtn" id="fStop">⏸</button><button class="papirBtn" id="fDal">⏭ Další</button><button class="papirBtn" id="fKonec">✕ Zavřít</button></div>';
+  d.innerHTML = '<div class="pruh a"></div><div class="pruh b"></div><div class="cerna"></div><div class="nad"><b></b><span></span></div><div class="pop"><b></b><span></span></div><div class="cara"><i></i></div><div class="tl"><button class="papirBtn" id="fHud">🎵</button><button class="papirBtn" id="fStop">⏸</button><button class="papirBtn" id="fDal">⏭ Další</button><button class="papirBtn" id="fKonec">✕ Zavřít</button></div>';
   document.body.appendChild(d); const q = s => d.querySelector(s);
   this.el = {cerna: q(".cerna"), nad: q(".nad"), nadA: q(".nad b"), nadB: q(".nad span"), pop: q(".pop"), popA: q(".pop b"), popB: q(".pop span"), cara: q(".cara i")};
-  q("#fStop").onclick = () => { this.stoji = !this.stoji; q("#fStop").textContent = this.stoji ? "▶" : "⏸"; if(this.stoji) HUDBA.stop(); else HUDBA.start(); };
+  q("#fStop").onclick = () => { this.stoji = !this.stoji; q("#fStop").textContent = this.stoji ? "▶" : "⏸"; VLTAVA.pauza(this.stoji); };
+  q("#fHud").onclick = () => { VLTAVA.vyp = !VLTAVA.vyp; q("#fHud").textContent = VLTAVA.vyp ? "🔇" : "🎵"; VLTAVA.pauza(this.stoji); if(!VLTAVA.vyp && this.scena && !this.scena.zpom && this.scena.typ !== "rust" && this.scena.typ !== "konec") this.hudbaScen(this.scena, this.t); };
   q("#fDal").onclick = () => { if(this.hraje) this.dalsi(); }; q("#fKonec").onclick = () => this.stop();
   return d;
 };
@@ -51723,6 +51852,7 @@ const pripravKonecovyPanelPredFilmem = pripravKonecovyPanel;
 pripravKonecovyPanel = function(v){
   const r = pripravKonecovyPanelPredFilmem(v), box = document.querySelector("#konec > div"); let b = document.getElementById("bFilm");
   if(box && !b){ b = document.createElement("button"); b.id = "bFilm"; b.className = "papirBtn zeleny velky"; b.textContent = "🎬 FILM Z BITVY"; b.onclick = () => FILM.pust(); box.insertBefore(b, box.firstChild); }
+  if(b && R3.zap && G.konec) VLTAVA.nacti();
   if(b) b.style.display = R3.zap && G.konec ? "" : "none";   // kdo ještě počítá hru kamarádům, počká si na úplný konec
   return r;
 };
@@ -52180,6 +52310,82 @@ if(JE_UKAZKA){
   window.addEventListener("load", () => setTimeout(() => MENU3D.zapni(), 900));
   /* na nízké obrazovce se spodní tlačítko překrývalo s patičkou */
   const st = document.createElement("style"); st.textContent = "@media (max-height:760px) and (min-width:900px){#menuObsah{zoom:.84}}@media (max-height:620px) and (min-width:900px){#menuObsah{zoom:.7}}"; document.head.appendChild(st);
+}
+
+/* ============================================================
+   86) VELKÉ BITVY BEZ SEKÁNÍ  (v137)
+
+   „kdyz je jednotek vic tak to neni tak cista hra je to malinko zasekane"
+
+   Každý panáček se kreslil třikrát v plné kráse: sám, jako stín a jako obrys
+   za domem. Dvě stě jednotek = 1,5 milionu trojúhelníčků, karta nestíhala
+   a hra kvůli tomu ubírala na ostrosti. Teď se stín a obrys (jednobarevné
+   fleky) kreslí z lehkého modelu a zdálky je lehčí i panáček sám.
+   ============================================================ */
+/* model si pamatuje, kde začíná který dílek (hlava, meč, bota…) */
+{
+  const geo = Tvar.prototype.geo, hot = Tvar.prototype.hotovo;
+  Tvar.prototype.geo = function(){ (this.dily||(this.dily = [])).push(this.i.length); return geo.apply(this, arguments); };
+  Tvar.prototype.hotovo = function(){ const g = hot.call(this); g.dily = this.dily||[0]; return g; };
+}
+/* Zjednoduší model po dílcích: blízké vrcholy spojí do jednoho. Kdyby tím
+   dílek (třeba čepel) zmizel, zkusí to u něj jemněji. mez = jak velké
+   nerovnosti smí zmizet, drob = menší dílky se vynechají úplně. */
+function zjednodus(g, mez, drob, kryt){
+  const A = g.attributes, P = A.position.array, N = A.normal.array, B = A.aBarva.array, C = A.aCast.array, O = A.aPivot.array, I = g.index.array, D = g.dily.concat(I.length);
+  const p = [], n = [], b = [], c = [], o = [], ix = [];
+  const pl = (a, d, e) => { const x1 = d[0]-a[0], y1 = d[1]-a[1], z1 = d[2]-a[2], x2 = e[0]-a[0], y2 = e[1]-a[1], z2 = e[2]-a[2]; return Math.hypot(y1*z2-z1*y2, z1*x2-x1*z2, x1*y2-y1*x2); };
+  const bod = i => [P[i*3], P[i*3+1], P[i*3+2]];
+  for(let d = 0; d < D.length-1; d++){
+    const od = D[d], az = D[d+1]; if(az <= od) continue;
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9, S0 = 0;
+    for(let i = od; i < az; i++){ const q = bod(I[i]); x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); z0 = Math.min(z0, q[2]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); z1 = Math.max(z1, q[2]); }
+    if(Math.max(x1-x0, y1-y0, z1-z0) < drob) continue;
+    for(let i = od; i < az; i += 3) S0 += pl(bod(I[i]), bod(I[i+1]), bod(I[i+2]));
+    for(let m = (az-od)/3 <= 12 ? 0 : mez;; m = m*.6 < .5 ? 0 : m*.6){
+      const bun = new Map(), kam = new Map();
+      for(let i = od; i < az; i++){
+        const v = I[i]; if(kam.has(v)) continue; const q = bod(v), k = m ? Math.round((q[0]-x0)/m)+"_"+Math.round((q[1]-y0)/m)+"_"+Math.round((q[2]-z0)/m) : v; let u = bun.get(k);
+        if(!u) bun.set(k, u = {x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, w: 0, v, i: -1}); u.x += q[0]; u.y += q[1]; u.z += q[2]; u.nx += N[v*3]; u.ny += N[v*3+1]; u.nz += N[v*3+2]; u.w++; kam.set(v, u);
+      }
+      const tr = []; let S = 0; const Q = u => [u.x/u.w, u.y/u.w, u.z/u.w];
+      for(let i = od; i < az; i += 3){ const a = kam.get(I[i]), e = kam.get(I[i+1]), f = kam.get(I[i+2]); if(a === e || e === f || a === f) continue; tr.push(a, e, f); S += pl(Q(a), Q(e), Q(f)); }
+      if(m && S < S0*kryt) continue;
+      for(const u of tr){
+        if(u.i < 0){ u.i = p.length/3; const v = u.v; p.push(...Q(u)); const l = Math.hypot(u.nx, u.ny, u.nz); if(l > u.w*.35) n.push(u.nx/l, u.ny/l, u.nz/l); else n.push(N[v*3], N[v*3+1], N[v*3+2]); for(let q = 0; q < 4; q++){ b.push(B[v*4+q]); c.push(C[v*4+q]); } o.push(O[v*3], O[v*3+1], O[v*3+2]); }
+        ix.push(u.i);
+      }
+      break;
+    }
+  }
+  const r = new THREE.BufferGeometry(), f = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k);
+  r.setAttribute("position", f(p, 3)); r.setAttribute("normal", f(n, 3)); r.setAttribute("aBarva", new THREE.BufferAttribute(new Uint8Array(b), 4, true)); r.setAttribute("aCast", f(c, 4)); r.setAttribute("aPivot", f(o, 3));
+  r.setIndex(new THREE.BufferAttribute(p.length/3 > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1)); return r;
+}
+R3.lehke = {};
+R3.lehkyModel = function(civ, kind){
+  const k = civ+kind; if(this.lehke[k]) return this.lehke[k];
+  const g = sJemnosti(0, () => modelJednotky(civ, kind)); if(!g.dily) return this.lehke[k] = {tvar: g, dav: g, stin: g};
+  return this.lehke[k] = {tvar: zjednodus(g, 4, 0, .6), dav: zjednodus(g, 7, 3, .6), stin: zjednodus(g, 13, 10, .4)};
+};
+R3.davkaJ = function(civ, kind, jemne){
+  const k = "J"+civ+kind+(jemne ? 1 : (this.davVelky ? "d" : 0)); if(this.davky[k]) return this.davky[k];
+  if(!this.matJ){ this.matJ = this.material(GLSL_JEDNOTKA, true); this.matSil = this.matSiluety(GLSL_JEDNOTKA); }
+  const L = this.lehkyModel(civ, kind);
+  return this.davky[k] = new Davka(jemne ? sJemnosti(Math.max(1, urKval()), () => modelJednotky(civ, kind)) : (this.davVelky ? L.dav : L.tvar), this.matJ, {kap: 16, silueta: this.matSil, lehky: L.stin});
+};
+/* v davu se podrobné modely kreslí jen hodně zblízka */
+const panacekPredDavem = R3.panacek;
+R3.panacek = function(e, dt, jem){
+  if(this.davC !== this.snimekC){ const n = this.davC === this.snimekC-1 ? this.davN : 0; this.davC = this.snimekC; this.dav = n > (this.dav ? 34 : 44) && G.zoom < 1.25; this.davVelky = n > (this.davVelky ? 60 : 75) && G.zoom < .74; }
+  this.davN = this.vidJ.length; if(jem && this.dav) jem = false;
+  return panacekPredDavem.call(this, e, dt, jem);
+};
+/* Je k cíli volno? Ptal se na to každý panáček v každém snímku a pokaždé
+   prošel celou cestu po dvaceti krocích. Stačí to vědět osmkrát za vteřinu. */
+function volnoKCili(e, tx, ty){
+  const c = G.cas; if(e.volT > c && e.volT-c < .3 && Math.abs(e.volX-tx)+Math.abs(e.volY-ty) < 20) return e.volA;
+  e.volT = c+.11+(e.id%8)*.008; e.volX = tx; e.volY = ty; return e.volA = cestaVolnaBudov(e.x, e.y, tx, ty, e);
 }
 
 /* ============================================================
@@ -53332,6 +53538,10 @@ VERZE = "v134";
 VERZE = "v135";
 /* v136 – 3D MENU (p54): živá vesnička za hlavním menu, v odděleném okénku. */
 VERZE = "v136";
+/* v137 – FILM S VLTAVOU (p52) + VELKÉ BITVY BEZ SEKÁNÍ (p55): hudba ve třech
+   souborech vltava-1..3.mp3 vedle hry; stíny a obrysy z lehkých modelů,
+   „je k cíli volno?" se počítá 8× za vteřinu místo v každém snímku. */
+VERZE = "v137";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
