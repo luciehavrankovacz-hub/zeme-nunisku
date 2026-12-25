@@ -34447,7 +34447,7 @@ const JED = {
      sám navěky chodí tam a zpátky a vydělává zlato (case "obchod",
      p4a.html). Je to investice s rizikem – bez obrany, dá se cestou
      zabít, tak radši af po bezpečné trase. */
-  karavan:{jm:"Karavan", ik:"🐫", hp:130, r:22, vel:108, rychlost:92, utok:0, dostrel:0, rychUtoku:1,
+  karavan:{jm:"Karavan", nebojuje:1, ik:"🐫", hp:130, r:22, vel:108, rychlost:92, utok:0, dostrel:0, rychUtoku:1,
     cena:{zlato:70,drevo:50}, cas:14,
     popis:"Pošli ho na spojencovo tržiště – bude tam a zpátky vozit zboží a vydělávat zlato. Neumí se bránit!"},
 
@@ -35451,7 +35451,8 @@ function ubliz(cil, dmg, utocnik){
   // kdyby se mu sem nastavil útočník-panáček jako cíl, jen by se zaseknul
   // a nikdy by nedošel tam, kam jsi ho poslal.
   if(utocnik && !utocnik.mrtvy && utocnik.druh==="jednotka"
-     && cil.druh==="jednotka" && cil.kind!=="vesnican" && !jeStroj(cil) && cil.hp>0){
+     && cil.druh==="jednotka" && cil.kind!=="vesnican" && !jeStroj(cil) && cil.hp>0
+     && !(JED[cil.kind] && JED[cil.kind].nebojuje)){      // karavan, průzkumník, loď: pokračují ve své práci
     const mlatiBudovu = cil.stav==="utok" && cil.cilE && cil.cilE.druh==="budova";
     if(cil.stav!=="utok" || mlatiBudovu){
       if(mlatiBudovu) cil.hlavniCil = cil.cilE;
@@ -36602,7 +36603,12 @@ function rozkaz(x,y){
     zvuk("klik"); return;
   }
   if(cil && jeNepritel(G.ja, cil.side)){
-    for(const u of moji){ u.stav="utok"; u.cilE=cil; u.hlidka=null; u.tezar=false; }
+    for(const u of moji){
+      /* karavan není voják: obchoduje dál, jako by se nic nedělo */
+      if(u.kind==="karavan"){ jiskra(u.x, u.y-u.vel*0.6, "🐫 nebojuju!", "#ffe08a"); continue; }
+      u.stav="utok"; u.cilE=cil; u.hlidka=null; u.tezar=false;
+    }
+    if(moji.every(u=>u.kind==="karavan")) return;
     jiskra(cil.x, cil.y-cil.vel*0.6, "⚔️", "#ff9a8a"); zvuk("klik"); return;
   }
   /* Na přání "vesnicani muzou opravovat stroje a budovy, ale neco to
@@ -37630,6 +37636,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🐫 Oprava karavanu</b> – už se nevrhá na nepřátele. Nebojuje, a i když ho někdo praští, jezdí dál za obchodem<br>
     • <b>🧊 CELÁ HRA JE VE 3D!</b> – opravdová trojrozměrná krajina, stromy, co se kývou a po pokácení doopravdy spadnou, moře s vlnami a pláží, sníh, poušť s kaktusy, západ slunce, noc s pochodněmi a světluškami i bouřka s blesky<br>
     • <b>🏰 Nové budovy a panáčci</b> – každá ze 6 civilizací má vlastní styl. Budovy rostou po patrech s lešením a zbourané se sesypou. Šípy zůstanou zapíchnuté, lodě za sebou nechávají brázdu a poražený plyšák se rozpadne na vatu<br>
     • <b>👀 Siluety</b> – panáček schovaný za stromem nebo domem prosvítá v barvě hráče, ať ho neztratíš<br>
@@ -51329,6 +51336,19 @@ VERZE = "v130";
    ve three3d.html). Pravidla hry se nezměnila. Staré 2D zůstalo jako
    přepínač v lobby. Kamarád po síti teď vidí i máchání zbraněmi. */
 VERZE = "v131";
+/* v131b – "karavan ma bug utoci na jednotky oprav": karavan neměl
+   `nebojuje`, takže se vestoje rozjel na každého nepřítele poblíž a po
+   zásahu nechal obchodu a šel se prát (s útokem 0). Teď nebojuje nikdy –
+   a kdyby ho na útok přece něco navedlo, vrátí se ke svému obchodu. */
+VERZE = "v131b";
+const updJednotkuPredKaravanem = updJednotku;
+updJednotku = function(e, dt){
+  if(e.kind === "karavan" && e.stav === "utok"){
+    const t = e.trhCil && !e.trhCil.mrtvy ? e.trhCil : null;
+    e.cilE = t; e.slotOId = null; e.stav = t ? "obchod" : "stoj";
+  }
+  return updJednotkuPredKaravanem(e, dt);
+};
 if(typeof napisVerzi === "function") napisVerzi();
 
 const CESTM = {platna:false, cas:-99, sl:0, ra:0, krok:20, blok:null};
