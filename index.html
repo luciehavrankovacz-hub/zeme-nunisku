@@ -37715,6 +37715,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🎬 Ještě lepší film</b> – město roste až do konce scény, krále při pádu už nezakryje dům, bitvy jsou z různých míst, ohňostroj je velký a film běží plynuleji<br>
     • <b>👥 Číslo týmu</b> – při vybírání týmů je hned vidět, kdo je v jakém týmu<br>
     • <b>🎵 Film s Vltavou</b> – k filmu z bitvy hraje Smetanova Vltava. Město roste od svítání a stavitelé běhají s dřevem, pak přijdou bouřlivé bitvy, nová scéna Zkáza města v plamenech a nakonec pád krále v úplném tichu (jen ve 3D)<br>
     • <b>⚡ Velké bitvy bez sekání</b> – když je na obrazovce hodně jednotek, hra běží plynuleji a obraz zůstává ostrý<br>
@@ -49622,7 +49623,8 @@ R3.vzhledStromu = function(z){
 };
 R3.padaci = []; R3.parezy = [];
 R3.naplnRostliny = function(){
-  const m = this.mriz, jem = G.zoom > 0.62 && urKval() > 0, D = this.davky, o = 170;
+  const m = this.mriz, jem = G.zoom > 0.62 && urKval() > 0, D = this.davky, o = 170, film = FILM.hraje;
+  const blizko = (x, y) => jem && (!film || Math.hypot(x-this.cx, y-this.cz) < 250);   /* ve filmu se kreslí do dálky – podrobně jen to, co je u děje */
   this.stinyR = [];                       // měkké stíny pod stromy a skalami (kreslí je p47)
   for(const k in D) if(k[0] === "R") D[k].zacni();
   for(let cz = Math.max(0, (this.z0-o)/MR|0); cz <= Math.min(m.h-1, (this.z1+o)/MR|0); cz++) for(let cx = Math.max(0, (this.x0-o)/MR|0); cx <= Math.min(m.w-1, (this.x1+o)/MR|0); cx++){
@@ -49633,17 +49635,17 @@ R3.naplnRostliny = function(){
         if(z.kind === "strom"){
           const v = this.vzhledStromu(z);
           this.stinyR.push(z.x, z.y, z.vel*v.m*1.25);
-          this.pisRost(this.davkaRost(v.jm, jem), z.x, v.y, z.y, z.vel/100*v.m*VYSKY3[v.jm]*1.14, v.ot, v.tint, v.sem, 1, 0, this.cas < (z.tres3||0) ? 1 : 0);
+          this.pisRost(this.davkaRost(v.jm, blizko(z.x, z.y)), z.x, v.y, z.y, z.vel/100*v.m*VYSKY3[v.jm]*1.14, v.ot, v.tint, v.sem, 1, 0, this.cas < (z.tres3||0) ? 1 : 0);
         }else{
           const h = hes3(z.x, z.y); if(z.y3 === undefined) z.y3 = this.vyska(z.x, z.y) - 2;
           const kus = 0.62 + 0.38*(z.zasoba/(z.maxZasoba||1)); if(z.kind !== "zver") this.stinyR.push(z.x, z.y+4, z.vel*1.5*kus);
-          this.pisRost(this.davkaRost(z.kind, jem), z.x, z.y3, z.y, z.vel/100*1.12*kus, h*6.283, BILA3, h, 1);
+          this.pisRost(this.davkaRost(z.kind, blizko(z.x, z.y)), z.x, z.y3, z.y, z.vel/100*1.12*kus, h*6.283, BILA3, h, 1);
         }
       }else{
         if(MLHA.zap && MLHA.znam && !MLHA.znamBod(z.x, z.y)) continue;
         const h = hes3(z.x, z.y); if(z.y3 === undefined){ z.y3 = this.vyska(z.x, z.y) - 1; const b = this.biomV(z.x, z.y); z.jm3 = z.kind === "kvet" ? (b.t < .5 ? "kamen" : (h > .5 ? "kvet" : "kvetB")) : (z.kind === "ker" && b.t < .5 ? "kamen" : z.kind); if(z.jm3 === "kamen" && h < .72) z.jm3 = null; }   // na sněhu a písku jen pár kamenů
         if(!z.jm3) continue;
-        this.pisRost(this.davkaRost(z.jm3, jem), z.x, z.y3, z.y, z.vel/100*0.82, h*6.283, TRAVA3, h, 1);
+        this.pisRost(this.davkaRost(z.jm3, blizko(z.x, z.y)), z.x, z.y3, z.y, z.vel/100*0.82, h*6.283, TRAVA3, h, 1);
       }
     }
   }
@@ -51531,7 +51533,7 @@ FILM.sestav = function(){
   const rust = this.domy.size > 3 ? 36 : 8, zk = this.zkazaKoho(); let zbyva = this.STROP-13-rust-(fin ? 21 : 0)-(zk ? zk.d : 0);
   const vyb = new Set();
   for(const u of kr) if(u !== fin && zbyva-delka(u) > 0){ vyb.add(u); zbyva -= delka(u); }
-  const zb = U.filter(u => u !== fin && !vyb.has(u)), sk = u => { let s = u.body*(1+Math.min(1, u.zboreno*.15)); for(const v of vyb) if(Math.abs(v.od-u.od) < 30) s *= .6; return s; };
+  const zb = U.filter(u => u !== fin && !vyb.has(u)), sk = u => { let s = u.body*(1+Math.min(1, u.zboreno*.15)); for(const v of vyb) { if(Math.abs(v.od-u.od) < 30) s *= .6; if(Math.hypot(v.x-u.x, v.y-u.y) < 550) s *= .6; } return s; };   /* ať není pořád stejné místo */
   while(zb.length){ zb.sort((a, b) => sk(b)-sk(a)); const u = zb.shift(); if(delka(u) > zbyva) continue; vyb.add(u); zbyva -= delka(u); }
   sc.push({typ: "rust", d: rust});
   for(const u of U) if(vyb.has(u)) sc.push({typ: u.kral ? "kral" : "bitva", u, d: delka(u), rych: u.kral ? 1.35 : 1.7});
@@ -51622,11 +51624,14 @@ FILM.nastav = function(u, t, konec){
 };
 /* první scéna: celé město vyroste před očima */
 FILM.nastavRust = function(k){
-  const s = this.scena, D = s.D, B = this.B, od = s.c0, dok = s.c1, t = od+(dok-od)*Math.pow(k, 1.25); this.J.length = this.S.length = B.length = 0; const pad = [];
+  const s = this.scena, D = s.D, B = this.B; this.J.length = this.S.length = B.length = 0; const pad = [];
+  /* domy přibývají pravidelně jeden za druhým – ve hře se jich většina postaví hned
+     na začátku a zbytek filmu by se jen čekalo */
+  if(!s.K){ const E = []; for(const d of D){ if(d.od > s.c0+1) E.push([d.od, d, 0]); if(d.konec) E.push([d.konec, d, 1]); } E.sort((a, b) => a[0]-b[0]); s.K = new Map(); s.krokK = klam(1.8/Math.max(1, E.length), .05, .16); E.forEach((e, i) => { const q = s.K.get(e[1])||[-1, 9]; q[e[2]] = (1-s.krokK)*(E.length > 1 ? i/(E.length-1) : .3); s.K.set(e[1], q); }); }
   for(const d of D){
-    if(d.od > t && d.od > od) continue; const h = this.herec(d.id); if(!h) continue;
-    if(d.konec && d.konec <= t){ if(!h.mrtvy && h.videl){ h.mrtvy = true; pad.push(h); } continue; }
-    const st = Math.max(d.hot ? d.hot-d.od : 30, (dok-od)*.035), p = d.od <= od+1 && d.hot && d.hot <= od+1 ? 1 : klam((t-d.od)/st, .02, 1);
+    const q = s.K.get(d)||[-1, 9]; if(q[0] > k) continue; const h = this.herec(d.id); if(!h) continue;
+    if(q[1] <= k && k > 0){ if(!h.mrtvy && h.videl){ h.mrtvy = true; pad.push(h); } continue; }
+    const p = q[0] < 0 ? 1 : klam((k-q[0])/s.krokK, .02, 1);
     if(p >= 1 && !h.hotova) this.pip("stavba"); h.hotova = p >= 1; h.postup = p; h.stavitele = p < 1 ? 1 : 0; h.videl = 1; B.push(h);
   }
   return pad;
@@ -51717,13 +51722,21 @@ FILM.stred = function(u, blizko){
 /* Z které strany je na místo nejlíp vidět? Zkusí pár úhlů a vybere ten, kde mezi kamerou
    a dějem nestojí stromy ani domy – a u kraje světa ten, který míří dovnitř mapy. */
 FILM.uhel = function(x, z, az, sk){
-  const s = this.scena, tg = Math.tan(sk), L = Math.min(700, 140/tg+40), P = []; R3.zdrojeVOkoli(x, z, L, q => { if(q.typ === "drevo") P.push([q.x-x, q.y-z, 34, 125, 1]); }); for(const b of this.B) P.push([b.x-x, b.y-z, b.r+14, b.vel*.95, 2]);
-  let nej = az, nv = 1e9; for(const o of [0, .4, -.4, .8, -.8, 1.25, -1.25, 1.75, -1.75, 2.3, -2.3, 3]){
-    const a = az+o, si = Math.sin(a), co = Math.cos(a); let v = Math.abs(o)*.5; if(s.kraj > .2) v += Math.max(0, Math.abs(Math.atan2(Math.sin(a-s.do), Math.cos(a-s.do)))-.6)*9;
-    for(const p of P){ const d = p[0]*si+p[1]*co; if(d > p[2]*.8 && d < L && Math.abs(p[0]*co-p[1]*si) < p[2]+26 && p[3] > d*tg+22) v += p[4]; }
-    if(v < nv){ nv = v; nej = a; }
-  }
+  const s = this.scena, P = this.prekazky(x, z);
+  let nej = az, nv = 1e9; for(const o of [0, .4, -.4, .8, -.8, 1.25, -1.25, 1.75, -1.75, 2.3, -2.3, 3]){ const v = Math.abs(o)*.5+this.kraj(s, az+o)+this.kryti(P, az+o, sk); if(v < nv){ nv = v; nej = az+o; } }
   return nej;
+};
+FILM.kraj = (s, a) => s.kraj > .2 ? Math.max(0, Math.abs(Math.atan2(Math.sin(a-s.do), Math.cos(a-s.do)))-.6)*9 : 0;
+/* zpomalený záběr na krále: kamera se při něm otáčí, tak musí být volno po celé dráze – a když není, podívá se víc shora */
+FILM.uhelKral = function(x, z, az){
+  const s = this.scena, P = this.prekazky(x, z); let n = null; for(const sk of [.56, .75, .95, 1.15]) for(const o of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3]){ let v = Math.abs(o)*.25+(sk-.56)*2.2; for(const q of [0, .4, .9]) v += (this.kraj(s, az+o+q*s.sm)+this.kryti(P, az+o+q*s.sm, sk)*2)/3; if(!n || v < n.v) n = {v, az: az+o, sk}; }
+  return n;
+};
+FILM.prekazky = function(x, z){ const P = [], L = 700; R3.zdrojeVOkoli(x, z, L, q => { if(q.typ === "drevo") P.push([q.x-x, q.y-z, 34, 125, 1]); }); for(const b of this.B) if(!b.mrtvy) P.push([b.x-x, b.y-z, b.r+14, b.vel*.95, 2]); return P; };
+FILM.kryti = function(P, a, sk){
+  const si = Math.sin(a), co = Math.cos(a), tg = Math.tan(sk); let v = 0;
+  for(const p of P){ const d = p[0]*si+p[1]*co; if(d > p[2]*.6 && Math.abs(p[0]*co-p[1]*si) < p[2]+24+d*.10 && p[3] > (d-p[2])*tg+16) v += p[4]; }
+  return v;
 };
 FILM.jed = function(x, z, r, dt, rych){ const k = this.k, q = Math.min(1, dt*(rych||1.6)); k.x += (x-k.x)*q; k.z += (z-k.z)*q; k.r += (r-k.r)*q; k.d = k.r/.268; };
 FILM.skok = function(x, z, r, az, sk){ const k = this.k; k.x = x; k.z = z; k.r = r; k.d = r/.268; k.az = az; k.sk = sk; R3.ox3 = -1e9; R3.rostC = 0; };
@@ -51751,7 +51764,7 @@ FILM.dalsi = function(){
     s.D = [...this.domy.values()].filter(d => { const k = this.lide.get(d.id); return k && Math.hypot(k.x-z.x, k.y-z.y) < 1000; }).sort((a, b) => a.od-b.od);
     for(const d of s.D){ const k = this.lide.get(d.id); if(k.side === G.ja){ X += k.x; Y += k.y; n++; } } if(n){ X /= n; Y /= n; } else { X = z.x; Y = z.y; }
     for(const d of s.D){ const k = this.lide.get(d.id); if(k.side === G.ja) r = Math.max(r, Math.hypot(k.x-X, k.y-Y)*.72); }
-    s.x = X; s.y = Y; s.r = Math.min(620, r); s.c0 = Math.min(...s.D.map(d => d.od), G.cas); s.c1 = G.cas; this.skok(X, Y, 170, s.kraj > .2 ? s.do-.6 : -.5, .34);
+    s.x = X; s.y = Y; s.r = Math.min(620, r); s.c0 = Math.min(...s.D.map(d => d.od), G.cas); s.c1 = G.cas; this.B = s.D.filter(d => d.od <= s.c0+1).map(d => this.herec(d.id)).filter(Boolean); this.skok(X, Y, 170, this.uhel(X, Y, s.kraj > .2 ? s.do-.6 : -.5, .34), .34);
     this.napis("🎬 Země Ňuňísků", "Velký film o bitvě: "+G.hraci.map(h => h.jm).join(" × ")); this.nadDo = 5; s.pop = [6.2, "🏰 Tak rostlo město hráče "+this.jm(G.ja), ""];
   }else if(s.u){
     const u = s.u; this.naUsek(u); s.t0 = s.typ === "finale" ? Math.max(u.od, u.kral ? u.kral.c-10 : u.do-10) : u.od; if(s.typ === "finale" && !u.kral) s.kc = u.do;
@@ -51759,7 +51772,7 @@ FILM.dalsi = function(){
     const co = [u.padlo ? "padlo "+pl(u.padlo, "bojovník", "bojovníci", "bojovníků") : "", u.zboreno ? "zbořeno "+pl(u.zboreno, "budova", "budovy", "budov") : ""].filter(Boolean).join(", ");
     if(s.typ === "bitva") s.pop = [.5, (u.kouzlo ? "✨ Kouzlo v bitvě" : (u.zboreno > 2 ? "🔥 Dobývání" : "⚔️ Bitva"))+" · "+this.cas(u.od), st.join(" × ")+(co ? " · "+co : "")];
     else s.pop = [.4, s.typ === "finale" ? "👑 Poslední bitva" : "👑 Král v nebezpečí", "Čas "+this.cas(u.kral ? u.kral.c : u.do)];
-    this.nastav(u, s.t0, false); const m = u.kral && s.typ !== "bitva" ? [u.kral.x, u.kral.y] : this.stred(u); this.skok(m[0], m[1], s.typ === "bitva" ? 330 : 300, s.az0, .82);
+    this.nastav(u, s.t0, false); const m = u.kral && s.typ !== "bitva" ? [u.kral.x, u.kral.y] : this.stred(u); this.skok(m[0], m[1], s.typ === "bitva" ? 310 : 300, this.uhel(m[0], m[1], s.az0, .72), .82);
   }else if(s.typ === "zkaza"){
     this.herci = new Map(); this.J = []; this.B = []; this.S = []; this.leti = []; this.cistScena(); const z = s.z, n = z.D.length;
     this.skok(z.x, z.y, 330, this.uhel(z.x, z.y, s.az0, .60), .60); s.pop = [1, "🔥 Zkáza města hráče "+this.jm(z.side), "V plamenech zmizel"+(n < 5 ? "y "+n+" budovy" : "o "+n+" budov")];
@@ -51803,8 +51816,8 @@ FILM.krok = function(dtO){
       if(s.zpom && this.t < T2){ s.tluk -= kr; if(s.tluk <= 0){ s.tluk = .62; const a = ac(); if(a && !VLTAVA.vyp) HUDBA.buben(a, true); } }
       const h = K ? this.herci.get(K.id) : null, mx = h ? h.x : u.x, mz = h ? h.y : u.y;
       if(this.t < T1*.55) this.jed(mx, mz, 300, kr, 1.4);
-      else{ if(!s.strih){ s.strih = 1; this.skok(mx, mz, 200, this.uhel(mx, mz, h && h.r3 ? h.r3.yaw+.55*s.sm : s.az0, .5), .66); } this.jed(mx, mz, this.t < T2 ? 120 : 210, kr, this.t < T2 ? 1.1 : .5); }
-      k.az += kr*(this.t > T1 && this.t < T2 ? .26 : .11)*s.sm; k.sk += ((this.t > T2 ? .74 : .56)-k.sk)*Math.min(1, kr*.5);
+      else{ if(!s.strih){ s.strih = 1; const n = this.uhelKral(mx, mz, h && h.r3 ? h.r3.yaw-.4*s.sm : s.az0); s.skF = n.sk; this.skok(mx, mz, 200, n.az, n.sk); } this.jed(mx, mz, this.t < T2 ? 120 : 210, kr, this.t < T2 ? 1.1 : .5); }
+      k.az += kr*(this.t > T1 && this.t < T2 ? .16 : .08)*s.sm; k.sk += ((this.t > T2 ? Math.max(.74, s.skF||0) : s.skF||.60)-k.sk)*Math.min(1, kr*.5);
       if(this.t > T2 && !s.padl){ s.padl = 1; const z = K && K.kdo && G.hraci[K.kdo.side]; R3.otres = .8;
         if(K) this.napis("👑 Král hráče "+this.jm(K.side)+" padl!", z ? "Porazil ho: "+(JED[K.kdo.kind]||BUD[K.kdo.kind]||{jm: ""}).jm+" · "+z.jm : "");
         VLTAVA.hraj(2, 0);
@@ -51818,8 +51831,8 @@ FILM.krok = function(dtO){
       const c = s.strih && s.kdo && !s.kdo.mrtvy ? [s.kdo.x*.7+m[0]*.3, s.kdo.y*.7+m[1]*.3] : m; this.jed(c[0], c[1], s.strih ? (s.strih === 2 ? 165 : 200) : 290, kr, 1.3); k.az += kr*.12*s.sm; k.sk += ((s.strih ? (s.strih === 2 ? .36 : .55) : .74)-k.sk)*Math.min(1, kr*.6);
     }
     pad = this.nastav(u, t, konec); if(pad.some(h => h.druh === "budova")) R3.otres = Math.max(R3.otres||0, .5); cas = klam(cas, 0, 1e9);
-  }else{ k.az += kr*.10; if(s.mesto) this.jed(s.mesto[0], s.mesto[1], 360, kr, .16); else this.jed(k.x, k.z, 420, kr, .3); k.sk += ((s.mesto ? .56 : .70)-k.sk)*kr*(s.mesto ? .18 : .4); dt = kr; this.S.length = 0; cas = s.mesto ? 566+Math.min(22, this.t*1.8) : (this.casP||200); for(const h of this.J) h.bojuje = h.tezi = false;
-    if(Math.random() < kr*5){ const x = k.x+(Math.random()-.5)*420, z = k.z+(Math.random()-.5)*300, y = R3.vyska(x, z)+130+Math.random()*90, b = ["#ffd447","#ff8ad0","#8ef0a0","#8ecaff"][Math.random()*4|0]; for(let i = 0; i < 26; i++){ const a = Math.random()*6.283, w = Math.random()*2-1, v = 75+Math.random()*45, q = Math.sqrt(1-w*w); R3.cast(x, y, z, Math.cos(a)*q*v, w*v, Math.sin(a)*q*v, 10, b, 1.1, 1, {gr: 55, od: .9}); } this.pip("luk"); } }
+  }else{ k.az += kr*.10; if(s.mesto) this.jed(s.mesto[0], s.mesto[1], 360, kr, .16); else this.jed(k.x, k.z, 420, kr, .3); k.sk += ((s.mesto ? .56 : .70)-k.sk)*kr*(s.mesto ? .18 : .4); dt = kr; this.S.length = 0; cas = s.mesto ? 582+Math.min(15, this.t*1.5) : (this.casP||200); for(const h of this.J) h.bojuje = h.tezi = false;
+    if(Math.random() < kr*4){ const x = k.x+(Math.random()-.5)*620, z = k.z+(Math.random()-.5)*420, y = R3.vyska(x, z)+190+Math.random()*130, b = ["#ffd447","#ff8ad0","#8ef0a0","#8ecaff"][Math.random()*4|0]; R3.cast(x, y, z, 0, 0, 0, 150, b, .22, 1); for(let i = 0; i < 44; i++){ const a = Math.random()*6.283, w = Math.random()*2-1, v = (i%3 ? 150 : 80)+Math.random()*30, q = Math.sqrt(1-w*w); R3.cast(x, y, z, Math.cos(a)*q*v, w*v, Math.sin(a)*q*v, 17, b, 1.7, 1, {gr: 48, od: 1.15}); } this.pip("luk"); } }
   this.casP = cas; this.kresli(cas, dt, dtO, pad);
   /* zatmívání mezi scénami */
   const c = this.t < .45 ? 1-this.t/.45 : (this.t > s.d-.4 ? (this.t-s.d+.4)/.4 : 0); this.cerna(s.typ === "konec" && this.t < 1 && !s.mesto ? 0 : klam(s.typ === "konec" && this.t > s.d-1.6 ? (this.t-s.d+1.6)/1.3 : (s.typ === "rust" && this.t < 2 ? 1-this.t/2 : c), 0, 1));
@@ -53559,6 +53572,9 @@ VERZE = "v136";
 VERZE = "v137";
 /* v138 – v lobby je u týmu vidět i číslo (sloupec byl moc úzký, p1). */
 VERZE = "v138";
+/* v139 – film (p52): město přibývá pravidelně až do konce scény, krále při pádu nic
+   nezakrývá (uhelKral), bitvy z různých míst, větší ohňostroj, vzdálené stromy lehčí. */
+VERZE = "v139";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
