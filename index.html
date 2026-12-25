@@ -140,7 +140,8 @@ input,textarea,select{font-family:inherit}
 
 /* seznam hráčů v lobby */
 .hraciHlava,.hracRadek{display:grid;gap:6px;align-items:center;
-  grid-template-columns:44px minmax(90px,1.5fr) minmax(96px,1.4fr) 62px 54px 74px 78px 34px}
+  grid-template-columns:44px minmax(90px,1.5fr) minmax(96px,1.4fr) 88px 54px 74px 78px 34px}
+.hracRadek .sl-tym{padding-left:8px;padding-right:2px;min-width:0;width:100%;font-weight:bold}
 .hraciHlava{font-size:10.5px;letter-spacing:1px;opacity:.65;text-transform:uppercase;padding:0 4px 4px}
 .hracRadek{background:rgba(255,255,255,.28);border:1px solid rgba(92,63,24,.28);
   border-radius:8px;padding:5px;margin-bottom:5px}
@@ -450,11 +451,24 @@ body.mobil #tip{display:none !important}
   #menuObsah{padding:0 16px;max-width:100%;justify-content:flex-end;padding-bottom:26px}
   #logo h1{font-size:clamp(26px,8vw,44px)}
   #menuStin{background:linear-gradient(0deg,rgba(6,8,12,.92) 0%,rgba(6,8,12,.6) 38%,rgba(6,8,12,.15) 70%)}
-  .hraciHlava,.hracRadek{grid-template-columns:38px 1fr 1fr 52px 46px 66px 30px;font-size:11px}
+  .hraciHlava,.hracRadek{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 66px 40px 60px 26px;font-size:11px}
+  .hracRadek .sl-tym{padding-left:4px;padding-right:0;font-size:12px}
   .hraciHlava .sl-obt,.hracRadek .sl-obt{display:none}
   .papir{padding:16px 14px}
   .papir h2{font-size:20px}
   .kodBox .kod{font-size:24px;letter-spacing:5px}
+}
+/* úzký telefon: každý hráč na dva řádky, ať je vidět jméno, civilizace i číslo týmu */
+@media (max-width:560px){
+  .hraciHlava{display:none}
+  .hracRadek{grid-template-columns:38px minmax(0,1fr) 74px 40px 28px;row-gap:5px}
+  .hracRadek>*:nth-child(1){grid-column:1;grid-row:1}
+  .hracRadek>*:nth-child(2){grid-column:2;grid-row:1;min-width:0}
+  .hracRadek>*:nth-child(3){grid-column:1/3;grid-row:2;min-width:0;width:100%}
+  .hracRadek>*:nth-child(4){grid-column:3;grid-row:1}
+  .hracRadek>*:nth-child(5){grid-column:4;grid-row:1}
+  .hracRadek>*:nth-child(7){grid-column:3/6;grid-row:2}
+  .hracRadek>*:nth-child(8){grid-column:5;grid-row:1}
 }
 </style>
 </head>
@@ -37701,6 +37715,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>👥 Číslo týmu</b> – při vybírání týmů je hned vidět, kdo je v jakém týmu<br>
     • <b>🎵 Film s Vltavou</b> – k filmu z bitvy hraje Smetanova Vltava. Město roste od svítání a stavitelé běhají s dřevem, pak přijdou bouřlivé bitvy, nová scéna Zkáza města v plamenech a nakonec pád krále v úplném tichu (jen ve 3D)<br>
     • <b>⚡ Velké bitvy bez sekání</b> – když je na obrazovce hodně jednotek, hra běží plynuleji a obraz zůstává ostrý<br>
     • <b>🌅 Živé 3D menu</b> – za hlavním menu stojí tvoje vesnice při západu slunce a pochoduje kolem ní vojsko s králem. Národ se řídí podle tvojí ikonky (na počítači se zapnutým 3D)<br>
@@ -53542,6 +53557,8 @@ VERZE = "v136";
    souborech vltava-1..3.mp3 vedle hry; stíny a obrysy z lehkých modelů,
    „je k cíli volno?" se počítá 8× za vteřinu místo v každém snímku. */
 VERZE = "v137";
+/* v138 – v lobby je u týmu vidět i číslo (sloupec byl moc úzký, p1). */
+VERZE = "v138";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
