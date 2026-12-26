@@ -37722,6 +37722,7 @@ function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
     • <b>👀 Kdo padne, dívá se dál</b> – když ti ve hře s kamarády padne král, uvidíš celou mapu a jak bitva dopadne. Film je pak se vším všudy<br>
     • <b>🎽 Lobby</b> – vybraný tým, civilizace ani barva se už neztratí, když ve stejnou chvíli něco mění i kamarád<br>
+    • <b>🔄 Návrat do hry</b> – komu se stránka obnoví nebo spadne, vrátí se i do úplně plné hry osmi hráčů<br>
     • <b>👑 Opravdový král</b> – zlatá koruna s drahokamy a sametem, červený plášť s hermelínem a královské žezlo<br>
     • <b>🛡️ Štíty se znakem národa</b> – uprostřed štítu mají pejsci pejska, pandíci pandu… a vojáci nosí krásné pláště<br>
     • <b>🪓 Každá práce má svoje nářadí</b> – sekera na stromy, krumpáč na kámen a zlato, kladivo na stavění, srp na pole<br>
@@ -39264,6 +39265,13 @@ P2P.zalozKodem = async function(){
   throw new Error("Nepovedlo se zabrat žádný kód.");
 };
 
+/* v150: kdo si obnovil stránku (F5), má u tvůrce ještě chvilku i své staré
+   spojení. V plné hře (8 hráčů) mu to dřív hlásilo „je plno“. Pozná se podle
+   otisku jeho stálého čísla – samotné číslo se nikam neposílá. */
+const otiskHrace = (id, kod) => { let h = 2166136261; for(const c of id+"/"+kod){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const mujOtisk = kod => { const k = G.kod; try{ G.kod = String(kod||"").trim().toUpperCase(); return otiskHrace(stabilniId(), G.kod); }catch(e){ return ""; } finally{ G.kod = k; } };
+const tenSamy = (s, m) => !!(m && m.zn && s.hracId && otiskHrace(s.hracId, P2P.kodHry()) === m.zn);
+P2P.kodHry = () => String(G.kod||"").trim().toUpperCase();
 P2P.majakHost = function(m){
   if(m.type==="OFFER"){
     const src = m.src;
@@ -39272,7 +39280,7 @@ P2P.majakHost = function(m){
     /* 7 kamarádů + hostitel = 8 hráčů, jak slibuje lobby. A když je plno,
        musí se to říct – dřív se to jen mlčky zahodilo a kamarád koukal do
        prázdna, dokud mu po 20 vteřinách nevyskočilo nepravdivé hlášení. */
-    if(this.spoje.filter(s=>s.stav!=="odpojeno" && !(s.rucni && s.stav==="ceka")).length >= 7){
+    if(this.spoje.filter(s=>s.stav!=="odpojeno" && !(s.rucni && s.stav==="ceka") && !tenSamy(s, m.payload)).length >= 7){
       MAJAK.posli(src, "ANSWER", {chyba:"PLNO"}, spojId);
       return;
     }
@@ -39368,7 +39376,7 @@ P2P.pripojKodem = function(kod){
 
       await pc.setLocalDescription(await pc.createOffer());
       MAJAK.posli(cil, "OFFER",
-        {sdp:pc.localDescription, jm:UCET.jm, ikona:UCET.ikona, v:VERZE, hid:P2P.hid}, spojId);
+        {sdp:pc.localDescription, jm:UCET.jm, ikona:UCET.ikona, v:VERZE, hid:P2P.hid, zn:P2P.zn}, spojId);
 
       // čekáme, až se kanál otevře
       const zacatek = Date.now();
@@ -53358,7 +53366,7 @@ RELE.uHostitele = async function(b, d){
   let m; try{ m = JSON.parse(RELE_C.decode(d.subarray(9))); }catch(e){ return; }
   if(l){ if(l.verej && !l.otevreno) b.posli(kam, this.zpravaJ(1, gid, {pub: l.verej})); return; }
   if(m.v !== VERZE){ b.posli(kam, this.zpravaJ(1, gid, {chyba: "VERZE", v: VERZE})); return; }
-  if(P2P.spoje.filter(s => s.stav !== "odpojeno" && !(s.rucni && s.stav === "ceka") && s.hid !== m.hid).length >= 7 || this.linky.size > 12){ b.posli(kam, this.zpravaJ(1, gid, {chyba: "PLNO"})); return; }
+  if(P2P.spoje.filter(s => s.stav !== "odpojeno" && !(s.rucni && s.stav === "ceka") && s.hid !== m.hid && !tenSamy(s, m)).length >= 7 || this.linky.size > 12){ b.posli(kam, this.zpravaJ(1, gid, {chyba: "PLNO"})); return; }
   const n = new ReleLinka(b, kam, gid); this.linky.set(gid, n);
   try{ const p = await this.par(); await n.dohodni(p, this.zB64(m.pub)); n.verej = await this.verej(p); }catch(e){ this.linky.delete(gid); return; }
   n.naOtevreni = () => {
@@ -53384,7 +53392,7 @@ RELE.kamarad = function(kod, hid, hned){
       this.brany = this.SERVERY.map(u => { const b = new ReleBrana(u); b.odber(this.KOREN+kod+"/"+gid, d => naZpravu(b, d)); return b; });
       this.naTik = ted => {
         if(konec) return; if(ted-od > 30000){ konec = true; chyba(new Error(this.brany.some(b => b.zive) ? "NENASEL" : "NEJDE")); return; } if(L || ted-vol < 1300) return; vol = ted;
-        this.brany.forEach((b, i) => { if(i === 0 || !this.brany[0].zive || ted-od > 2500) b.posli(this.KOREN+kod+"/h", this.zpravaJ(0, gid, {pub, hid, v: VERZE})); });   // druhý server je pomalejší – jen když první mlčí
+        this.brany.forEach((b, i) => { if(i === 0 || !this.brany[0].zive || ted-od > 2500) b.posli(this.KOREN+kod+"/h", this.zpravaJ(0, gid, {pub, hid, v: VERZE, zn: P2P.zn})); });   // druhý server je pomalejší – jen když první mlčí
       };
     }catch(e){ chyba(e); }
   });
@@ -53398,7 +53406,7 @@ P2P.zalozKodem = async function(){ try{ const k = await zalozKodemPredRele.call(
 const pripojKodemPredRele = P2P.pripojKodem;
 P2P.pripojKodem = async function(kod){
   if(!RELE.umi()) return pripojKodemPredRele.call(this, kod);
-  spustTep(); kod = (kod||"").trim().toUpperCase(); const hid = this.hid = "h"+Math.random().toString(36).slice(2, 12), rekni = t => { const h = document.getElementById("joinHlaska"); if(h) h.innerHTML = t; };
+  spustTep(); kod = (kod||"").trim().toUpperCase(); P2P.zn = mujOtisk(kod); const hid = this.hid = "h"+Math.random().toString(36).slice(2, 12), rekni = t => { const h = document.getElementById("joinHlaska"); if(h) h.innerHTML = t; };
   return new Promise((hotovo, chyba) => {
     let konec = false, R = null, proc = null, casovac = 0; const konecChyba = e => { if(konec) return; konec = true; clearTimeout(casovac); if(R) R.zrus(); chyba(e); };
     const nahradni = () => {
@@ -55539,8 +55547,9 @@ VERZE = "v145";
 /* v146 – průzkumník zkoumá náhodně a celou mapu (p20), rychlejší král, mnich neočarovává,
    kdo vypadne ze hry s kamarády, vrátí se sám (p61). */
 /* v149 – královský šatník, štíty a nářadí (p64), povyšování, pokřik a smajlíci (p65), balíčky na náhradní cestě (p60) */
+/* v151 – návrat po F5 i do plné hry osmi hráčů (p10, p60) */
 /* v150 – kdo padne, dívá se dál (p66); bronzová a zlatá zbroj (p44) */
-VERZE = "v150";
+VERZE = "v151";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
