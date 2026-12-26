@@ -37497,10 +37497,14 @@ function prohra(){
   const hrajeSeDal = [...new Set(zivi.map(h=>h.tym))].length > 1;
   const jsemHostitel = (typeof SYNC!=="undefined" && SYNC.jsemHost && SYNC.jsemHost());
   if(typeof SYNC!=="undefined" && SYNC.posliHned) SYNC.posliHned();
-  if(jsemHostitel && hrajeSeDal) G.divak = true; else G.konec = true;
+  /* v150: kamarád se může dívat dál stejně jako tvůrce hry (p66) */
+  const jsemKamarad = !jsemHostitel && typeof SYNC!=="undefined" && SYNC.jsemKlient && SYNC.jsemKlient();
+  if((jsemHostitel || jsemKamarad) && hrajeSeDal) G.divak = true; else G.konec = true;
 
   document.getElementById("konecNadpis").innerHTML = '<span style="color:#ff8a7a">💀 PROHRA</span>';
-  document.getElementById("konecText").textContent = G.divak
+  document.getElementById("konecText").textContent = G.divak && jsemKamarad
+    ? "Padl ti král! Ostatní ale ještě bojují – můžeš se dívat, jak to dopadne. Až dohrají, uvidíš film z celé bitvy."
+    : G.divak
     ? "Padl ti král! Kamarádi ale hrají dál a hru jim počítá tvůj počítač – nech prosím okno otevřené, dokud nedohrají."
     : "Padl ti král! Příště ho drž za hradbami a postav si k němu Věže – o radnici přijít můžeš, o krále ne.";
   /* Divák (poražený hostitel) nesmí dát HRÁT ZNOVU – reload by odpojil všechny
@@ -37716,10 +37720,12 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>👀 Kdo padne, dívá se dál</b> – když ti ve hře s kamarády padne král, uvidíš celou mapu a jak bitva dopadne. Film je pak se vším všudy<br>
+    • <b>🎽 Lobby</b> – vybraný tým, civilizace ani barva se už neztratí, když ve stejnou chvíli něco mění i kamarád<br>
     • <b>👑 Opravdový král</b> – zlatá koruna s drahokamy a sametem, červený plášť s hermelínem a královské žezlo<br>
     • <b>🛡️ Štíty se znakem národa</b> – uprostřed štítu mají pejsci pejska, pandíci pandu… a vojáci nosí krásné pláště<br>
     • <b>🪓 Každá práce má svoje nářadí</b> – sekera na stromy, krumpáč na kámen a zlato, kladivo na stavění, srp na pole<br>
-    • <b>⭐ Vojáci povyšují</b> – kdo porazí 2, 5 a 10 nepřátel, dostane hvězdičky, uzdraví se a je silnější. Tři hvězdičky = LEGENDA!<br>
+    • <b>⭐ Vojáci povyšují</b> – kdo porazí 2, 5 a 10 nepřátel, dostane hvězdičky, uzdraví se a je silnější. Rytíř má bronzovou zbroj a LEGENDA má celou zlatou i se zlatým mečem!<br>
     • <b>🏷️ Každý panáček má jméno</b> – klikni na něj, zamává ti a dole uvidíš, jak se jmenuje<br>
     • <b>📯 Bojový pokřik</b> – klikni na krále: vojáci kolem něj (i spojenci) jsou 12 vteřin silnější a rychlejší<br>
     • <b>😀 Smajlíci pro kamarády</b> – vlevo nahoře vyber smajlíka, vyskočí všem na obrazovce i nad tvým králem<br>
@@ -38889,7 +38895,7 @@ SYNC.prijmiBin = function(u8){
   if(!plny) for(let i=0;i<kolikZivych;i++){ const o = podleId.get(dv.getUint16(p)); p+=2; if(o && !o.mrtvy && G.ents.includes(o)) this.umrel(o); }
   G.cas = cas;
   const ziviHraci = G.hraci.filter(h=>!h.porazen);
-  if(!G.konec && ziviHraci.length && [...new Set(ziviHraci.map(h=>h.tym))].length<=1 && !MY().porazen) vyhra();
+  if(!G.konec && ziviHraci.length && [...new Set(ziviHraci.map(h=>h.tym))].length<=1){ if(!MY().porazen) vyhra(); else if(G.divak) konecProDivaka(ziviHraci[0].tym); }
 };
 
 /* Kamarád (klient) nikdy nespouští updBudovu, takže věže a hrady mu naostro
@@ -47676,7 +47682,7 @@ void promen(out vec3 P, out vec3 N){
   float kf = iB.y, chod = iB.z, af = iB.w;
   float akce = floor(iD.z/100.0 + 0.001), zb = mod(iD.z, 100.0);
   float nast = floor(zb/10.0 + 0.001), nak = mod(zb, 10.0);
-  float sila = iD.w, um = iD.x, sem = iD.y, zas = iC.w;
+  float sila = iD.w, um = iD.x, sem = fract(iD.y), zlato = floor(iD.y + 0.0005), zas = iC.w;   /* zlato = hodnost: rytíř 2, legenda 3 (p65) */
   float t = uCas + sem*17.3;
   float klid = 1.0 - chod;
   vec3 p = position, n = normal, q = p - aPivot;
@@ -47816,6 +47822,7 @@ void promen(out vec3 P, out vec3 N){
   float tym = step(0.75, aBarva.a);
   vec3 tb = pow(iC.rgb, vec3(2.2));
   vBar = mix(vBar, tb*(0.35 + 0.9*vBar.g), tym);
+  if(zlato > 1.5 && aBarva.a > 0.15 && aBarva.a < 0.25) vBar = (zlato > 2.5 ? vec3(1.0, 0.50, 0.045) : vec3(0.62, 0.235, 0.075))*(0.42 + 1.1*dot(vBar, vec3(0.333)));   /* rytíř má zbroj bronzovou, legenda celou zlatou i s mečem */
   vZnak = vec4(zas, step(0.25, aBarva.a)*(1.0 - tym), 0.0, aBarva.a > 0.3 && aBarva.a < 0.4 ? 1.5 : (aBarva.a > 0.15 && aBarva.a < 0.25 ? 0.0 : 1.0));   /* 1.5 = svítící runy, 0 = kov */
   vSvet = P;
 }
@@ -50172,7 +50179,7 @@ R3.panacek = function(e, dt, jem){
   if(e.kind === "vesnican"){ const nak = e.naklad && e.naklad.ks > 0 ? {drevo: 1, zelezo: 2, zlato: 3, jidlo: 4}[e.naklad.typ]||0 : 0; zb = s.nast*10+nak; }
   else if(s.akce === 1) zb = (s.styl||0)*10+5;
   const lod = J.lod, y = (lod ? HLADINA+1.5 : Math.max(HLADINA-3, this.vyska(e.x, e.y)))+hop;
-  this.pis(this.davkaJ(civKey(e.side), e.kind, jem), e.x, y, e.y, this.meritko(e), s.yaw, s.kf, s.chod, s.af, this.barvaT(e.side), s.zas, 0, s.sem, s.akce*100+zb, s.sila);
+  this.pis(this.davkaJ(civKey(e.side), e.kind, jem), e.x, y, e.y, this.meritko(e), s.yaw, s.kf, s.chod, s.af, this.barvaT(e.side), s.zas, 0, Math.min(s.sem, .999)+(e.kind === "kral" || FILM.hraje ? 0 : SLAVA.hodnost(e)), s.akce*100+zb, s.sila);
   if(!lod) this.dek.dej(e.x, 0, e.y, e.r*3.1, 0, 0, 0, urKval() === 0 || !jem ? .42 : .34, 0, 1);   // měkký stín přímo pod nohama
   if(lod && s.chod > .3){
     s.pena -= dt;
@@ -54260,7 +54267,7 @@ obnovPanel = function(){
 
 /* ---------- kreslení: hvězdičky nad hlavou, záře legend, vlny pokřiku, bubliny ---------- */
 const HVEZDA = [[0,10],[2.6,3.7],[9.5,3.1],[4.2,-1.4],[5.9,-8.1],[0,-4.4]];
-SLAVA.davka = function(){ let D = R3.davky.Jhvezda; if(!D){ const t = new Tvar(); t.geo(tvarVyrez("hvezda", HVEZDA, 4, true, 1), "#e8960c", {runa: 1, ao: 0}); D = R3.davky.Jhvezda = new Davka(t.hotovo(), R3.matJ, {kap: 32, bezStinu: true}); D.zacni(); } return D; };
+SLAVA.davka = function(){ let D = R3.davky.Jhvezda; if(!D){ const t = new Tvar(); t.geo(tvarVyrez("hvezda", HVEZDA, 4, true, 1), "#ffb914", {svit: 1, ao: 0, rx: -.85}); D = R3.davky.Jhvezda = new Davka(t.hotovo(), R3.matJ, {kap: 32, bezStinu: true}); D.uzel.renderOrder = .6; D.zacni(); } return D; };
 const panacekPredSlavou = R3.panacek;
 R3.panacek = function(e, dt, jem){
   if(FILM.hraje || !G.bezi) return panacekPredSlavou.call(this, e, dt, jem);
@@ -54285,6 +54292,62 @@ R3.kresliKonce = function(dt, jem){
 };
 const spustHruPredSlavou = spustHru;
 spustHru = function(){ SLAVA.zacni(); return spustHruPredSlavou.apply(this, arguments); };
+/* ============================================================
+   97) DIVÁK: KDO PADNE, DÍVÁ SE DÁL  (v150)
+   Našla to dlouhá zkušební hra ve čtyřech: když kamarádovi padl král, jeho
+   hra se zastavila (G.konec) – neviděl, jak bitva dopadla, a ve filmu mu
+   chyběl konec. Tvůrce hry se přitom po prohře dívat mohl. Teď jsou na tom
+   všichni stejně: celá mapa odkrytá, smajlíci fungují a film je až po
+   opravdovém konci, se všemi padlými králi.
+   ============================================================ */
+const DIVAK = {
+  tlacitko(){
+    let b = document.getElementById("bDivak"); const v = G.bezi && G.divak && !G.konec && !document.getElementById("konec").classList.contains("zap");
+    if(!v){ if(b) b.style.display = "none"; return; }
+    if(!b){ b = document.createElement("button"); b.id = "bDivak"; b.className = "papirBtn"; b.style.cssText = "position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:98;padding:7px 18px;font-size:14px"; b.onclick = () => { document.getElementById("konec").classList.add("zap"); DIVAK.tlacitko(); }; document.getElementById("hra").appendChild(b); }
+    const z = G.hraci.filter(h => !h.porazen).map(h => h.jm).join(", "), t = "👀 Díváš se · ještě bojují: "+z; if(b.textContent !== t) b.textContent = t; b.style.display = "";
+  },
+  /* co je v okně konce vidět: dokud ostatní bojují, film ani mapa ještě nejsou */
+  okno(){
+    const d = G.divak && !G.konec; for(const id of ["bFilm", "bUlozFilm", "bMapa"]){ const b = document.getElementById(id); if(b) b.style.display = d ? "none" : ""; }
+    const s = document.getElementById("bSleduj"), z = document.getElementById("bZnovu"); if(s){ s.style.display = d ? "" : "none"; s.textContent = "👀 DÍVAT SE DÁL"; s.classList.toggle("zeleny", d); } if(z){ z.style.display = d && SYNC.jsemHost() ? "none" : ""; z.classList.toggle("zeleny", !d); }
+  }
+};
+const prohraPredDivakem = prohra;
+prohra = function(){ const r = prohraPredDivakem.apply(this, arguments); if(G.divak){ odhalCelouMapu(); G.stavim = null; } DIVAK.okno(); return r; };
+const konecProDivakaPredDivakem = konecProDivaka;
+konecProDivaka = function(){ const r = konecProDivakaPredDivakem.apply(this, arguments); DIVAK.okno(); DIVAK.tlacitko(); return r; };
+const vyhraPredDivakem = vyhra;
+vyhra = function(){ const r = vyhraPredDivakem.apply(this, arguments); DIVAK.okno(); return r; };
+document.getElementById("bSleduj").addEventListener("click", () => setTimeout(() => DIVAK.tlacitko(), 0));
+setInterval(() => { if(G.divak || document.getElementById("bDivak")) DIVAK.tlacitko(); }, 700);
+
+/* ------------------------------------------------------------
+   Lobby: volba týmu, civilizace nebo barvy se kamarádovi někdy ztratila.
+   Zpráva od tvůrce vyměnila celý seznam hráčů za nové objekty, ale řádek
+   na obrazovce (překresluje se o chvilku později, s rozbaleným seznamem
+   i o 20 s) měnil ty staré. Seznam teď zůstává ze stejných objektů.
+   ------------------------------------------------------------ */
+const prijmiPredDivakem = NET.prijmi;
+NET.prijmi = function(m){
+  if(!m || m.typ !== "stav" || this.jsemHost || G.bezi) return prijmiPredDivakem.apply(this, arguments);
+  const stari = new Map(lobbyHraci.map(h => [h.id, h])), r = prijmiPredDivakem.apply(this, arguments);
+  lobbyHraci = lobbyHraci.map(h => { const s = stari.get(h.id); return s && s !== h ? Object.assign(s, h) : h; }); return r;
+};
+
+/* ------------------------------------------------------------
+   Všichni v jednom týmu a žádný počítač: kamarádům hra hned skončila
+   „výhrou“, tvůrci běžela dál. Teď je z toho klidné společné stavění.
+   ------------------------------------------------------------ */
+const maSoupere = () => new Set(G.hraci.map(h => h.tym)).size > 1;
+const vyhraPredKlidem = vyhra;
+vyhra = function(){ if(G.rezim === "multi" && !maSoupere()) return; return vyhraPredKlidem.apply(this, arguments); };
+const spustPredKlidem = spustHru;
+spustHru = function(){
+  const r = spustPredKlidem.apply(this, arguments);
+  if(G.bezi && G.rezim === "multi" && !maSoupere()) setTimeout(() => zprava("🕊️ Všichni jste v jednom týmu a nemáte soupeře – můžete spolu v klidu stavět. Na bitvu si dejte v lobby různé týmy.", "dobre"), 1500);
+  return r;
+};
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -54413,7 +54476,7 @@ vyber = function(pole){ return vyberPredZamkemV2((G.konec || G.divak) ? [] : pol
 
 const posliPredZamkem = NET.posli;
 NET.posli = function(m){
-  if(m && m.typ === "cmd" && (G.konec || G.divak)) return;
+  if(m && m.typ === "cmd" && m.cmd !== "smajl" && (G.konec || G.divak)) return;
   return posliPredZamkem(m);
 };
 
@@ -55476,7 +55539,8 @@ VERZE = "v145";
 /* v146 – průzkumník zkoumá náhodně a celou mapu (p20), rychlejší král, mnich neočarovává,
    kdo vypadne ze hry s kamarády, vrátí se sám (p61). */
 /* v149 – královský šatník, štíty a nářadí (p64), povyšování, pokřik a smajlíci (p65), balíčky na náhradní cestě (p60) */
-VERZE = "v149";
+/* v150 – kdo padne, dívá se dál (p66); bronzová a zlatá zbroj (p44) */
+VERZE = "v150";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
