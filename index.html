@@ -37716,6 +37716,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🌊 Plynulé i na slabším internetu</b> – když spojení na chvilku škytne, postavičky u kamaráda jdou dál a neposkočí<br>
     • <b>👀 Kamarád vidí totéž co tvůrce hry</b> – šípy, koule, náklad na zádech, frontu výcviku, praporek i všechna upozornění<br>
     • <b>⚡ Kamarádovi vojáci poslechnou hned</b> – vykročí ve chvíli, kdy klikneš<br>
     • <b>⛏️ Posílání do práce</b> – klik na kámen nebo strom se trefí, i když u něj už někdo stojí<br>
@@ -38673,7 +38674,7 @@ const P2P = {
 /* ============================================================
    31) BINÁRNÍ SNÍMEK – malý a rychlý
    ============================================================ */
-SYNC.posledniStav = new Map();
+SYNC.posledniStav = new Map(); SYNC.podruhe = new Set();
 SYNC.klic = 0;
 SYNC.mrtvi = [];
 SYNC.umrel = function(o){
@@ -38692,7 +38693,9 @@ SYNC.zabalSnimek = function(){
   const pridej = (o, druh, hodnota, prapor)=>{
     const x = Math.round(o.x), y = Math.round(o.y), hp = Math.max(0,Math.round(hodnota));
     const klic = x+","+y+","+hp+","+prapor;
-    if(!plny && this.posledniStav.get(o.id)===klic) return;
+    /* v148: poslední změna se pošle dvakrát – kdyby se první zpráva cestou ztratila */
+    if(this.posledniStav.get(o.id)===klic){ if(!this.podruhe.delete(o.id) && !plny) return; }
+    else if(!plny) this.podruhe.add(o.id);
     this.posledniStav.set(o.id, klic);
     zaznamy.push([o.id, druh, kindIdx(o.kind), o.side<0?15:o.side, x, y, hp, prapor]);
   };
@@ -39591,12 +39594,18 @@ SYNC.posunHodiny = function(dt){
   const r = (RYCHLOSTI[G.rychlost || 0] || RYCHLOSTI[0]).n;
   const cil = this.casTed + Math.min(0.3, (performance.now()-taktMinule)/1000)*r - klam(this.mezera*1.15, 0.2, 0.5)*r;
   const od = (cil - this.hod)/r;
-  if(Math.abs(od) > 1.2) this.hod = cil; else this.hod += dt*r*(1 + klam(od*1.5, -0.25, 0.25));
+  if(Math.abs(od) > 1.2) this.hod = cil; else { const m = Math.abs(od) > .35 ? .25 : .1; this.hod += dt*r*(1 + klam(od*1.2, -m, m)); }
 };
 SYNC.zapisPolohy = function(){
   if(G.cas <= this.casTed && G.cas > this.casTed-5) return;                 // stará zpráva, co se cestou zpozdila
   if(G.cas < this.casTed){ this.hod = G.cas; for(const u of G.jednotky) u.poz = null; }
+  /* v148: panáček šel chvíli „odhadem" (viz p15 kdeJe) – rozdíl proti skutečnosti se rozpustí plynule */
+  const odhad = this.hod > this.casTed; if(odhad) for(const u of G.jednotky) if(u.poz && u.poz.length){ this.kdeJe(u, u.poz); u.bx = this.px; u.by = this.py; } else u.bx = undefined;
   this.casPred = this.casTed; this.casTed = G.cas;
+  this.pridejPolohy();
+  if(odhad) for(const u of G.jednotky) if(u.bx !== undefined && u.poz && u.poz.length){ this.kdeJe(u, u.poz); const dx = u.bx-this.px, dy = u.by-this.py; if(Math.abs(dx)+Math.abs(dy) < 220){ u.sx = (u.sx||0)+dx; u.sy = (u.sy||0)+dy; } }
+};
+SYNC.pridejPolohy = function(){
   for(const u of G.jednotky){
     if(u.tx === undefined) continue;
     const Q = u.poz || (u.poz = []), p = Q[Q.length-1];
@@ -39950,6 +39959,21 @@ obnovPanel = function(){
    Hostitel posílá v příznacích, že panáček zrovna pracuje.
    Mávání sekerou, jiskry a "+12" si kamarád dokreslí sám.
    ============================================================ */
+/* v148: kde má panáček v čase SYNC.hod být → SYNC.px, SYNC.py. Když internet na chvilku
+   škytne a nové polohy nedorazí, pochodující jde ještě chvíli dál stejným směrem
+   (dřív zamrzl a pak poskočil). */
+SYNC.kdeJe = function(u, Q){
+  while(Q.length > 1 && Q[1].c <= this.hod){ const a = Q.shift(), b = Q[0], T = Math.max(.02, b.c-a.c); u.rx = (b.x-a.x)/T; u.ry = (b.y-a.y)/T; if(Math.abs(b.x-a.x)+Math.abs(b.y-a.y) > 260) u.rx = u.ry = 0; }
+  const a = Q[0], b = Q[1]; let jede = false; this.px = a.x; this.py = a.y;
+  if(b){
+    const k = klam((this.hod-a.c)/Math.max(0.001, b.c-a.c), 0, 1), dl = Math.abs(b.x-a.x)+Math.abs(b.y-a.y);
+    if(dl > 260){ this.px = b.x; this.py = b.y; } else { this.px = a.x+(b.x-a.x)*k; this.py = a.y+(b.y-a.y)*k; jede = dl > 2 && this.hod >= a.c; }
+  }else if(this.hod > this.casTed && a.c >= this.casTed-.001 && (u.rx || u.ry) && !u.tezi && !u.bojuje){
+    const r = (RYCHLOSTI[G.rychlost||0]||RYCHLOSTI[0]).n, T = .45*r, z = Math.min(this.hod-a.c, T), s = z-z*z/(2*T)*.6;       // postupně zvolní
+    const X = a.x+u.rx*s, Y = a.y+u.ry*s; if(!TEREN.pripraven || TEREN.smiTam(u, X, Y)){ this.px = X; this.py = Y; jede = z < T; }
+  }
+  return jede;
+};
 SYNC.dokresli = function(dt){
   SYNC.posunHodiny(dt);
   for(const u of G.jednotky){
@@ -39962,14 +39986,12 @@ SYNC.dokresli = function(dt){
        (asi čtvrt vteřiny) pozadu – mezi dvěma známými body se tak vždycky
        jede stejně rychle, i když zprávy nechodí úplně pravidelně. */
     const Q = u.poz;
-    if(!Q || !Q.length || Math.abs(Q[Q.length-1].x-u.x) + Math.abs(Q[Q.length-1].y-u.y) > 420){ u.x=u.tx; u.y=u.ty; u.hopY=0; }
+    if(!Q || !Q.length || Math.abs(Q[Q.length-1].x-u.x) + Math.abs(Q[Q.length-1].y-u.y) > 420){ u.x=u.tx; u.y=u.ty; u.hopY=0; u.sx=u.sy=0; }
     else{
-      while(Q.length > 1 && Q[1].c <= SYNC.hod) Q.shift();
-      let jede = false;
-      if(Q.length > 1){
-        const a = Q[0], b = Q[1], k = klam((SYNC.hod-a.c)/Math.max(0.001, b.c-a.c), 0, 1), dl = Math.abs(b.x-a.x)+Math.abs(b.y-a.y);
-        if(dl > 260){ u.x = b.x; u.y = b.y; } else { u.x = a.x+(b.x-a.x)*k; u.y = a.y+(b.y-a.y)*k; jede = dl > 2 && SYNC.hod >= a.c; }
-      }else{ u.x = Q[0].x; u.y = Q[0].y; }
+      const jede = SYNC.kdeJe(u, Q);
+      /* v148: co se po škytnutí internetu neshoduje, srovná se plynule – nikdy skokem */
+      if(u.sx || u.sy){ const zb = Math.exp(-dt/.16); u.sx *= zb; u.sy *= zb; if(Math.abs(u.sx)+Math.abs(u.sy) < .3) u.sx = u.sy = 0; }
+      u.x = SYNC.px+(u.sx||0); u.y = SYNC.py+(u.sy||0);
       if(jede){ u.hop += dt*11; u.hopY = Math.abs(Math.sin(u.hop))*3.2; }
       else if(u.hopY) u.hopY *= 0.8;
     }
@@ -55095,7 +55117,7 @@ VERZE = "v144";
 VERZE = "v145";
 /* v146 – průzkumník zkoumá náhodně a celou mapu (p20), rychlejší král, mnich neočarovává,
    kdo vypadne ze hry s kamarády, vrátí se sám (p61). */
-VERZE = "v147";
+VERZE = "v148";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
