@@ -37715,6 +37715,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🔌 Lepší připojování</b> – když to nejde přímo, hra si sama najde náhradní cestu ke kamarádovi<br>
     • <b>😴 Kdo se fláká?</b> – vlevo nahoře vidíš, kolik vesničanů nemá práci. Klikni a hra ti je ukáže<br>
     • <b>👑 Všichni králové ve filmu</b> – uvidíš pád každého krále i to, kdo prohrál. Po dlouhé hře plné bitev je film až třikrát delší<br>
     • <b>🎬 Film jen podle skutečnosti</b> – uvidíš v něm jen to, co se v tvé hře opravdu stalo, a jen jednotky, které tam opravdu byly<br>
@@ -38440,10 +38441,7 @@ NET.prijmi = function(m){
    projektech) – nevyžaduje žádný účet ani platbu. */
 const LEDOVCE = {iceServers:[{urls:[
   "stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302",
-  "stun:stun2.l.google.com:19302","stun:stun3.l.google.com:19302"]},
-  {urls:"turn:openrelay.metered.ca:80", username:"openrelayproject", credential:"openrelayproject"},
-  {urls:"turn:openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject"},
-  {urls:"turn:openrelay.metered.ca:443?transport=tcp", username:"openrelayproject", credential:"openrelayproject"}
+  "stun:stun.cloudflare.com:3478"]}
 ]};
 
 /* ---- zabalení kódu (kratší = líp se posílá) ---- */
@@ -39118,10 +39116,12 @@ const MAJAK = {
 
   pripoj(id, naZpravu){
     this.zavri();
-    this.id = id; this.naZpravu = naZpravu;
+    /* stejný kód = stejná propustka, jinak by nás ohlašovna po výpadku nepustila zpátky */
+    if(this.id !== id || !this.token) this.token = "t"+Math.floor(Math.random()*1e9);
+    this.id = id; this.naZpravu = naZpravu; this.chci = true;
     return new Promise((hotovo, chyba)=>{
       let vyrizeno = false;
-      const token = "t"+Math.floor(Math.random()*1e9);
+      const token = this.token;
       let ws;
       try{
         ws = new WebSocket("wss://0.peerjs.com/peerjs?key=peerjs&id="+encodeURIComponent(id)+
@@ -39150,8 +39150,16 @@ const MAJAK = {
         if(this.naZpravu) this.naZpravu(m);
       };
       ws.onerror = ()=>{ if(!vyrizeno){ vyrizeno=true; clearTimeout(casovac); chyba(new Error("Ohlašovna je nedostupná.")); } };
-      ws.onclose = ()=>{ this.zivy=false; if(this.tep){ clearInterval(this.tep); this.tep=null; } };
+      ws.onclose = ()=>{
+        if(this.ws !== ws) return;
+        const jela = this.zivy; this.zivy=false; if(this.tep){ clearInterval(this.tep); this.tep=null; }
+        if(jela) this.znovu();      // kód na obrazovce svítí dál, tak ať taky platí
+      };
     });
+  },
+  znovu(){
+    const id = this.id, f = this.naZpravu;
+    setTimeout(()=>{ if(!this.chci || this.id !== id || this.zivy) return; this.pripoj(id, f).catch(()=>{ this.id = id; this.znovu(); }); }, 1500);
   },
   /* POZOR: ohlašovna přijímá jen zprávy v tomhle přesném tvaru.
      Když chybí connectionId a spol., spojení bez varování zavře. */
@@ -39164,8 +39172,9 @@ const MAJAK = {
     try{ this.ws.send(JSON.stringify({type:typ, dst, payload:p})); }catch(e){}
   },
   zavri(){
+    this.chci = false;
     if(this.tep){ clearInterval(this.tep); this.tep=null; }
-    if(this.ws){ try{ this.ws.close(); }catch(e){} this.ws=null; }
+    if(this.ws){ const w = this.ws; this.ws=null; try{ w.close(); }catch(e){} }
     this.zivy=false;
   }
 };
@@ -39230,7 +39239,8 @@ P2P.majakHost = function(m){
     }
     const pc = new RTCPeerConnection(LEDOVCE);
     const spoj = {pc, kanal:null, stav:"ceka", peer:src, spojId, slot:this.spoje.length+1,
-                  fronta:[], pripraven:false};
+                  fronta:[], pripraven:false, od:Date.now(), hid:m.payload && m.payload.hid};
+    for(const s of this.spoje) if(spoj.hid && s.hid === spoj.hid && s.stav === "ceka") RELE.zahod(s);
     this.spoje.push(spoj);
     pc.ondatachannel = ev => zapojKanaly(spoj, ev.channel);
     pc.onicecandidate = ev => { if(ev.candidate) MAJAK.posli(src, "CANDIDATE", {candidate:ev.candidate}, spojId); };
@@ -39315,7 +39325,7 @@ P2P.pripojKodem = function(kod){
 
       await pc.setLocalDescription(await pc.createOffer());
       MAJAK.posli(cil, "OFFER",
-        {sdp:pc.localDescription, jm:UCET.jm, ikona:UCET.ikona, v:VERZE}, spojId);
+        {sdp:pc.localDescription, jm:UCET.jm, ikona:UCET.ikona, v:VERZE, hid:P2P.hid}, spojId);
 
       // čekáme, až se kanál otevře
       const zacatek = Date.now();
@@ -39334,6 +39344,7 @@ P2P.pripojKodem = function(kod){
     }catch(e){ chyba(e); }
   });
 };
+const pripojPrimo = P2P.pripojKodem;      // jeden pokus napřímo; zbytek řeší část 91 (p60)
 
 /* ============================================================
    37) OVLÁDÁNÍ TŘÍZNAKOVÉHO KÓDU
@@ -39698,15 +39709,7 @@ TIKAC.start();
    Mrtvá adresa nic nestojí, ICE ji jen přeskočí.
    Jestli to bude dělat potíže i dál, jediné spolehlivé řešení je placený
    TURN (viz PREDANI-2.md). */
-LEDOVCE.iceServers.push(
-  {urls:"turn:openrelay.metered.ca:80", username:"openrelayproject", credential:"openrelayproject"},
-  {urls:"turn:openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject"},
-  {urls:"turn:openrelay.metered.ca:443?transport=tcp", username:"openrelayproject", credential:"openrelayproject"},
-  {urls:"turn:staticauth.openrelay.metered.ca:80", username:"openrelayproject", credential:"openrelayproject"},
-  {urls:"turn:staticauth.openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject"},
-  {urls:"turn:staticauth.openrelay.metered.ca:443?transport=tcp", username:"openrelayproject", credential:"openrelayproject"},
-  {urls:"turns:staticauth.openrelay.metered.ca:443", username:"openrelayproject", credential:"openrelayproject"}
-);
+/* v144: všechny tyhle veřejné TURN servery skončily, nahradila je část 91 (p60) */
 
 /* ---- co se vůbec podařilo sehnat za cesty ke kamarádovi ----
    Když spojení selže, tohle rozhodne, jestli mu řekneme "zkus Wi-Fi"
@@ -52955,6 +52958,184 @@ setInterval(() => { if(G.bezi && !G.pauza || FLAK.n !== -1 && !G.bezi || G.konec
 body.mobil #flakaci{left:6px;top:56px;font-size:13px;padding:4px 9px 4px 7px}@media(max-width:560px){#flakaci{left:6px;top:56px;font-size:13px}}`; document.head.appendChild(st); }
 
 /* ============================================================
+   91) NÁHRADNÍ CESTA KE KAMARÁDOVI  (v144)
+   „furt to nejde, pise tam jenom pockej hned to bude a nikdy se to nepripoji"
+
+   Hra se spojuje napřímo. Když to domácí internet nepustí, měla to zachránit
+   přeposílací služba (TURN) – jenže všechny ty zadarmo skončily. Tahle část
+   proto umí posílat hru přes veřejný server na zprávy (MQTT): obě strany se
+   připojí VEN jako na obyčejnou stránku, takže to projde skoro všude.
+   Všechno je zašifrované klíčem, který znají jen ti dva (ECDH + AES-GCM).
+   Zároveň to najde hostitele, i kdyby mu vypadla ohlašovna (MAJAK).
+   ============================================================ */
+const RELE = {
+  SERVERY: ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"], KOREN: "zemenunisku1/",
+  brany: [], linky: new Map(), kod: "", prijima: false, worker: null,
+  umi(){ return !!(window.crypto && crypto.subtle && window.WebSocket && window.TextEncoder); }
+};
+const RELE_T = new TextEncoder(), RELE_C = new TextDecoder();
+const spojBajty = (...a) => { const r = new Uint8Array(a.reduce((s, q) => s+q.length, 0)); let o = 0; for(const q of a){ r.set(q, o); o += q.length; } return r; };
+
+/* ---------- jedna brána = jedno připojení k serveru na zprávy ---------- */
+class ReleBrana {
+  constructor(url){ this.url = url; this.odbery = new Map(); this.zive = false; this.konec = false; this.zb = new Uint8Array(0); this.ping = 0; this.slyset = 0; this.pripoj(); }
+  static del(n){ const r = []; do{ let b = n%128; n = Math.floor(n/128); if(n) b |= 128; r.push(b); }while(n); return r; }
+  static txt(s){ const b = RELE_T.encode(s); return spojBajty(new Uint8Array([b.length>>8, b.length&255]), b); }
+  paket(h, ...t){ const d = spojBajty(...t); return spojBajty(new Uint8Array([h, ...ReleBrana.del(d.length)]), d); }
+  pripoj(){
+    if(this.konec) return; let ws; this.zive = false; this.zb = new Uint8Array(0); this.zkus = Date.now();
+    try{ ws = this.ws = new WebSocket(this.url, "mqtt"); }catch(e){ this.ws = null; return; } ws.binaryType = "arraybuffer";
+    const id = "zn"+Array.from(crypto.getRandomValues(new Uint8Array(9)), b => (b%36).toString(36)).join("");
+    ws.onopen = () => ws.send(this.paket(0x10, ReleBrana.txt("MQTT"), new Uint8Array([4, 2, 0, 75]), ReleBrana.txt(id)));
+    ws.onmessage = ev => { if(this.ws === ws) this.prijem(new Uint8Array(ev.data)); };
+    ws.onclose = ws.onerror = () => { if(this.ws === ws){ this.zive = false; this.ws = null; } };       // znovu ji připojí RELE.tik
+  }
+  prijem(d){
+    this.slyset = Date.now(); let z = this.zb = this.zb.length ? spojBajty(this.zb, d) : d;
+    for(;;){
+      if(z.length < 2) break; let l = 0, m = 1, i = 1, b; do{ b = z[i++]; l += (b&127)*m; m *= 128; }while(b&128 && i < z.length && i < 5); if(b&128 || z.length < i+l) break;
+      const t = z[0]>>4, p = z.subarray(i, i+l); z = z.subarray(i+l);
+      if(t === 2){ if(p[1] === 0){ this.zive = true; for(const k of this.odbery.keys()) this.prihlas(k); } else this.ws && this.ws.close(); }
+      else if(t === 9){ if(this.naOdber) this.naOdber(); }
+      else if(t === 3){ const n = p[0]<<8|p[1], f = this.odbery.get(RELE_C.decode(p.subarray(2, 2+n))); if(f) try{ f(p.slice(2+n)); }catch(e){} }
+    }
+    this.zb = z.length ? z.slice() : new Uint8Array(0);
+  }
+  prihlas(t){ this.ws.send(this.paket(0x82, new Uint8Array([0, 1]), ReleBrana.txt(t), new Uint8Array([0]))); }
+  odber(t, f){ this.odbery.set(t, f); if(this.zive) this.prihlas(t); }
+  posli(t, d){ if(!this.zive || !this.ws || this.ws.readyState !== 1) return false; try{ this.ws.send(this.paket(0x30, ReleBrana.txt(t), d)); return true; }catch(e){ return false; } }
+  tik(ted){
+    if(this.konec) return; if(!this.ws){ if(ted-this.zkus > 2500) this.pripoj(); return; }
+    if(!this.zive){ if(ted-this.zkus > 12000) try{ this.ws.close(); }catch(e){} return; }
+    if(ted-this.ping > 25000){ this.ping = ted; try{ this.ws.send(new Uint8Array([0xC0, 0])); }catch(e){} }
+    if(ted-this.slyset > 70000){ const w = this.ws; this.ws = null; this.zive = false; try{ w.close(); }catch(e){} }
+  }
+  zavri(){ this.konec = true; const w = this.ws; this.ws = null; this.zive = false; if(w) try{ w.close(); }catch(e){} }
+}
+
+/* ---------- jeden zašifrovaný drát k jednomu kamarádovi ----------
+   druh: 0 text, 1 data (obojí spolehlivě a v pořadí), 2 rychlá data, 3 potvrzení, 4 žiju, 5 konec */
+class ReleLinka {
+  constructor(brana, kam, gid){ Object.assign(this, {brana, kam, gid, klic: null, ven: new Map(), sn: 0, cekam: 0, vcas: new Map(), slyset: Date.now(), ziju: 0, otevreno: false, mrtva: false, radaV: Promise.resolve(), radaD: Promise.resolve(), potvrd: false, C: 0});
+    const L = this, kan = label => ({label, readyState: "connecting", get bufferedAmount(){ return L.brana.ws ? L.brana.ws.bufferedAmount : 0; }, send(d){ L.data(d, label === "stav"); }, close(){ L.zavri(); }, onopen: null, onclose: null, onmessage: null});
+    this.rozkazy = kan("rozkazy"); this.stav = kan("stav"); this.pc = {close: () => L.zavri(), connectionState: "connected", signalingState: "stable", rele: true}; }
+  async dohodni(par, cizi){ const k = await crypto.subtle.importKey("raw", cizi, {name: "ECDH", namedCurve: "P-256"}, false, []); this.klic = await crypto.subtle.deriveKey({name: "ECDH", public: k}, par.privateKey, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]); }
+  data(d, rychle){
+    if(this.mrtva) return; if(rychle){ if(this.brana.ws && this.brana.ws.bufferedAmount > 250000) return; this.balik(2, 0, new Uint8Array(d)); return; }
+    const t = typeof d === "string", b = t ? RELE_T.encode(d) : new Uint8Array(d.slice(0)), n = this.sn++; this.ven.set(n, {dr: t ? 0 : 1, b, t: Date.now()}); this.balik(t ? 0 : 1, n, b);
+  }
+  balik(dr, n, b){
+    const h = new Uint8Array(5+(b ? b.length : 0)); h[0] = dr; new DataView(h.buffer).setUint32(1, n); if(b) h.set(b, 5); const iv = crypto.getRandomValues(new Uint8Array(12));
+    this.radaV = this.radaV.then(async () => { if(!this.klic) return; const c = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, this.klic, h)); this.brana.posli(this.kam, spojBajty(new Uint8Array([2]), RELE_T.encode(this.gid), iv, c)); }).catch(() => {});
+  }
+  prijem(d){ this.radaD = this.radaD.then(async () => {
+    if(this.mrtva || !this.klic) return; let h; try{ h = new Uint8Array(await crypto.subtle.decrypt({name: "AES-GCM", iv: d.subarray(0, 12)}, this.klic, d.subarray(12))); }catch(e){ return; }
+    this.slyset = Date.now(); const dr = h[0], n = new DataView(h.buffer).getUint32(1), b = h.slice(5); if(dr === 5){ this.zavri(true); return; } if(!this.otevreno) this.otevri();
+    if(dr === 3){ for(const k of this.ven.keys()) if(k < n) this.ven.delete(k); }
+    else if(dr === 2) this.dej(this.stav, b.buffer);
+    else if(dr < 2){ this.potvrd = true; if(n >= this.cekam && this.vcas.size < 400) this.vcas.set(n, [dr, b]); while(this.vcas.has(this.cekam)){ const [q, w] = this.vcas.get(this.cekam); this.vcas.delete(this.cekam++); this.dej(this.rozkazy, q ? w.buffer : RELE_C.decode(w)); } }
+  }).catch(() => {}); }
+  dej(k, data){ if(k.onmessage) try{ k.onmessage({data}); }catch(e){ console.error(e); } }
+  otevri(){ this.otevreno = true; if(this.naOtevreni) this.naOtevreni(); this.stav.readyState = this.rozkazy.readyState = "open"; for(const k of [this.stav, this.rozkazy]) if(k.onopen) k.onopen(); }
+  tik(ted){
+    if(this.mrtva || !this.klic) return; if(ted-this.slyset > 22000){ this.zavri(); return; } this.C++;
+    if(this.potvrd){ this.potvrd = false; this.balik(3, this.cekam); } if(ted-this.ziju > 2500){ this.ziju = ted; this.balik(4, 0); }
+    let n = 0; for(const [k, q] of this.ven) if(ted-q.t > 1100){ q.t = ted; this.balik(q.dr, k, q.b); if(++n > 24) break; }
+  }
+  zavri(tise){ if(this.mrtva) return; if(!tise && this.klic) this.balik(5, 0); this.mrtva = true; RELE.linky.delete(this.gid); this.pc.connectionState = "closed"; for(const k of [this.stav, this.rozkazy]){ const byl = k.readyState === "open"; k.readyState = "closed"; if(byl && k.onclose) k.onclose(); } }
+}
+RELE.zpravaJ = (t, gid, o) => spojBajty(new Uint8Array([t]), RELE_T.encode(gid), RELE_T.encode(JSON.stringify(o)));
+RELE.b64 = u => btoa(String.fromCharCode(...u)); RELE.zB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+RELE.par = () => crypto.subtle.generateKey({name: "ECDH", namedCurve: "P-256"}, false, ["deriveKey"]);
+RELE.verej = async p => RELE.b64(new Uint8Array(await crypto.subtle.exportKey("raw", p.publicKey)));
+
+/* hodiny ve workeru – prohlížeč je neuspí, ani když je okno schované */
+RELE.hodiny = function(){
+  if(this.worker) return; const f = () => { try{ this.tik(); }catch(e){} };
+  try{ this.worker = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(1);},250);"], {type: "application/javascript"}))); this.worker.onmessage = f; }catch(e){ this.worker = {terminate(){ clearInterval(this.i); }, i: setInterval(f, 250)}; }
+};
+RELE.tik = function(){
+  const ted = Date.now(); for(const b of this.brany) b.tik(ted); for(const l of [...this.linky.values()]) l.tik(ted); if(this.naTik) this.naTik(ted);
+  if(MAJAK.zivy && MAJAK.ws && ted-(this.tepM||0) > 10000){ this.tepM = ted; try{ MAJAK.ws.send('{"type":"HEARTBEAT"}'); }catch(e){} }
+  /* kdo se napřímo nespojil do 25 vteřin, už se nespojí – ať nestraší v seznamu */
+  if(P2P.jeHost) for(const s of P2P.spoje) if(s.stav === "ceka" && !s.rucni && s.od && ted-s.od > 25000) RELE.zahod(s);
+};
+RELE.zahod = function(s){ s.stav = "odpojeno"; if(s.kanal) s.kanal.onclose = s.kanal.onopen = null; try{ s.pc.close(); }catch(e){} kresliP2P(); };
+RELE.zavri = function(){ this.prijima = false; this.naTik = null; for(const l of [...this.linky.values()]) l.zavri(); this.linky.clear(); const B = this.brany; this.brany = []; setTimeout(() => B.forEach(b => b.zavri()), 250); if(this.worker){ this.worker.terminate(); this.worker = null; } };
+
+/* ---------- hostitel: poslouchá pod svým kódem ---------- */
+RELE.hostitel = function(kod){
+  this.zavri(); this.kod = kod; this.hodiny(); if(!this.umi()) return; this.prijima = true;
+  this.brany = this.SERVERY.map(u => { const b = new ReleBrana(u); b.odber(this.KOREN+kod+"/h", d => this.uHostitele(b, d)); return b; });
+};
+RELE.uHostitele = async function(b, d){
+  const gid = RELE_C.decode(d.subarray(1, 9)), l = this.linky.get(gid), kam = this.KOREN+this.kod+"/"+gid; if(!/^[a-z0-9]{8}$/.test(gid)) return;
+  if(d[0] === 2){ if(l && l.brana === b) l.prijem(d.slice(9)); return; } if(d[0] !== 0 || !this.prijima) return;
+  let m; try{ m = JSON.parse(RELE_C.decode(d.subarray(9))); }catch(e){ return; }
+  if(l){ if(l.brana === b && l.verej && !l.otevreno) b.posli(kam, this.zpravaJ(1, gid, {pub: l.verej})); return; }
+  if(m.v !== VERZE){ b.posli(kam, this.zpravaJ(1, gid, {chyba: "VERZE", v: VERZE})); return; }
+  if(P2P.spoje.filter(s => s.stav !== "odpojeno" && s.hid !== m.hid).length >= 7 || this.linky.size > 12){ b.posli(kam, this.zpravaJ(1, gid, {chyba: "PLNO"})); return; }
+  const n = new ReleLinka(b, kam, gid); this.linky.set(gid, n);
+  try{ const p = await this.par(); await n.dohodni(p, this.zB64(m.pub)); n.verej = await this.verej(p); }catch(e){ this.linky.delete(gid); return; }
+  n.naOtevreni = () => {
+    for(const s of P2P.spoje) if(s.hid && s.hid === m.hid && s.stav === "ceka") this.zahod(s);
+    const spoj = {pc: n.pc, kanal: null, kanalStav: null, stav: "ceka", peer: gid, hid: m.hid, slot: P2P.spoje.length+1, rele: true}; P2P.spoje.push(spoj); zapojKanaly(spoj, n.stav); zapojKanaly(spoj, n.rozkazy);
+  };
+  b.posli(kam, this.zpravaJ(1, gid, {pub: n.verej}));
+};
+
+/* ---------- kamarád: volá hostitele, dokud se neozve ---------- */
+RELE.kamarad = function(kod, hid, hned){
+  let konec = false, nech = null; const gid = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b%36).toString(36)).join("");
+  this.zavri(); this.kod = kod; this.hodiny();
+  const slib = new Promise(async (hotovo, chyba) => {
+    try{
+      const p = await this.par(), pub = await this.verej(p), od = Date.now(); let L = null, vol = 0; if(konec) return;
+      const naZpravu = (b, d) => {
+        if(d[0] === 2){ if(L && L.brana === b) L.prijem(d.slice(9)); return; } if(d[0] !== 1 || L || konec) return;
+        let m; try{ m = JSON.parse(RELE_C.decode(d.subarray(9))); }catch(e){ return; }
+        if(m.chyba){ konec = true; chyba(new Error(m.chyba === "PLNO" ? "U kamaráda je plno – hraje už s osmi hráči." : "Máte každý jinou verzi hry (ty "+VERZE+", kamarád "+(m.v||"?")+"). Dejte oba Ctrl+F5 a zkuste to znovu.")); return; }
+        L = nech = new ReleLinka(b, this.KOREN+kod+"/h", gid); L.naOtevreni = () => { if(konec) return; konec = true; hned(L); hotovo(L); }; this.linky.set(gid, L); L.dohodni(p, this.zB64(m.pub)).catch(() => { L = nech = null; this.linky.delete(gid); });
+      };
+      this.brany = this.SERVERY.map(u => { const b = new ReleBrana(u); b.odber(this.KOREN+kod+"/"+gid, d => naZpravu(b, d)); return b; });
+      this.naTik = ted => {
+        if(konec) return; if(ted-od > 30000){ konec = true; chyba(new Error(this.brany.some(b => b.zive) ? "NENASEL" : "NEJDE")); return; } if(L || ted-vol < 1300) return; vol = ted;
+        this.brany.forEach((b, i) => { if(i === 0 || !this.brany[0].zive || ted-od > 5000) b.posli(this.KOREN+kod+"/h", this.zpravaJ(0, gid, {pub, hid, v: VERZE})); });   // druhý server je pomalejší – jen když první mlčí
+      };
+    }catch(e){ chyba(e); }
+  });
+  return {slib, zrus: () => { konec = true; if(nech) nech.zavri(); this.zavri(); }};
+};
+
+/* ---------- jedno tlačítko PŘIPOJIT SE, dvě cesty ---------- */
+const zalozKodemPredRele = P2P.zalozKodem;
+P2P.zalozKodem = async function(){ try{ const k = await zalozKodemPredRele.call(this); RELE.hostitel(k); return k; }
+  catch(e){ if(!RELE.umi() || G.rezim !== "multi") throw e; const k = G.kod = novyKod(); this.jeHost = true; this.zapnuto = true; RELE.hostitel(k); return k; } };      // ohlašovna nejede: stačí náhradní cesta
+const pripojKodemPredRele = P2P.pripojKodem;
+P2P.pripojKodem = async function(kod){
+  if(!RELE.umi()) return pripojKodemPredRele.call(this, kod);
+  spustTep(); kod = (kod||"").trim().toUpperCase(); const hid = this.hid = "h"+Math.random().toString(36).slice(2, 12), rekni = t => { const h = document.getElementById("joinHlaska"); if(h) h.innerHTML = t; };
+  return new Promise((hotovo, chyba) => {
+    let konec = false, R = null, proc = null, casovac = 0; const konecChyba = e => { if(konec) return; konec = true; clearTimeout(casovac); if(R) R.zrus(); chyba(e); };
+    const nahradni = () => {
+      if(konec || R) return; clearTimeout(casovac); rekni("⏳ Přímá cesta nejde, zkouším náhradní… (ještě chvilku)"); R = RELE.kamarad(kod, hid, L => {
+        if(konec) return; konec = true; const s = this.mojeSpojeni; if(s){ for(const k of [s.kanal, s.kanalStav]) if(k) k.onopen = k.onclose = k.onmessage = null; s.stav = "odpojeno"; try{ s.pc.close(); }catch(e){} } MAJAK.zavri();
+        const spoj = {pc: L.pc, kanal: null, kanalStav: null, stav: "ceka", peer: "nun-"+kod, rele: true}; this.mojeSpojeni = spoj; this.jeHost = false; this.zapnuto = true; G.rezim = "multi"; G.kod = kod;
+        zapojKanaly(spoj, L.stav); zapojKanaly(spoj, L.rozkazy); setTimeout(() => hotovo(true), 0);
+      });
+      R.slib.catch(e => konecChyba(new Error(e.message === "NENASEL" ? "Hru s kódem "+kod+" jsem nenašel. Zkontroluj písmenka a ať má kamarád otevřené lobby." : (e.message === "NEJDE" ? "Internet mě nikam nepustí. Zkontroluj připojení, nebo jestli něco neblokuje síť (školní wifi, rodičovská kontrola)." : e.message))));
+    };
+    pripojPrimo.call(this, kod).then(() => { if(konec) return; konec = true; clearTimeout(casovac); if(R) R.zrus(); hotovo(true); }, e => { if(/plno|jinou verzi/i.test(e.message||"")) konecChyba(e); else nahradni(); });
+    casovac = setTimeout(nahradni, 5000);
+  });
+};
+const vypniPredRele = P2P.vypni;
+P2P.vypni = function(){ const r = vypniPredRele.apply(this, arguments); RELE.zavri(); return r; };
+/* hra začala: nové už nebereme a brány, co nikdo nepoužívá, zavřeme */
+const spustHruPredRele = spustHru;
+spustHru = function(){ const r = spustHruPredRele.apply(this, arguments); setTimeout(() => { RELE.prijima = false; RELE.brany = RELE.brany.filter(b => { if([...RELE.linky.values()].some(l => l.brana === b)) return true; b.zavri(); return false; }); if(!RELE.brany.length && RELE.worker){ RELE.worker.terminate(); RELE.worker = null; } }, 1500); return r; };
+
+/* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
 
    H.zabil/H.zboril/H.ztracenoJednotek/H.ztracenoBudov se počítaly jen
@@ -54136,6 +54317,9 @@ VERZE = "v142";
 /* v143 – ve filmu je pád každého krále a kdo prohrál, po dlouhé hře plné bitev je
    film až třikrát delší (p52); okénko, kolik vesničanů se fláká (p58). */
 VERZE = "v143";
+/* v144 – náhradní šifrovaná cesta ke kamarádovi, když přímé spojení nejde, a kód
+   hry platí i po výpadku ohlašovny (p60, p10). */
+VERZE = "v144";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
