@@ -34421,7 +34421,7 @@ const BUD = {
   sklad:{jm:"Sklad", hp:240, r:26, vel:64, cena:{drevo:60}, cas:9,
     popis:"Malý sklad blízko těžby – suroviny se dají odevzdat i sem, ne jen do radnice nebo hradu.", cvici:[]},
   kostel:{jm:"Kostel", hp:820, r:42, vel:122, cena:{drevo:150,zlato:90}, cas:24,
-    popis:"Cvičí MNICHA – ten léčí tvé vojáky a umí očarovat nepřítele!", cvici:["mnich"]},
+    popis:"Cvičí MNICHA – ten pořád léčí tvoje zraněné vojáky!", cvici:["mnich"]},
   kasarna:{jm:"Kasárna", hp:620, r:46, vel:106, cena:{drevo:90,zelezo:25}, cas:16,
     popis:"Cvičí bojovníky a lučištníky – ti jsou levní, dá se jich mít hodně.", cvici:["vojak","lukostrelec"]},
   staj:{jm:"Stáj", hp:680, r:46, vel:108, cena:{drevo:130,zelezo:40,zlato:60}, cas:20,
@@ -34495,7 +34495,7 @@ const JED = {
      Logika je v p48. */
   mnich:{jm:"Mnich", ik:"🙏", hp:110, r:15, vel:52, rychlost:70, utok:0, dostrel:0, rychUtoku:1,
     cena:{jidlo:120,zlato:240}, cas:16, nebojuje:1, leci:1,
-    popis:"Pořád dokola LÉČÍ tvé zraněné. Když se mu nabije kouzlo, OČARUJE jednu nepřátelskou jednotku – a ta je tvoje!"},
+    popis:"Pořád dokola LÉČÍ tvoje zraněné vojáky i vesničany. Nebojuje, tak ho hlídej!"},
 
   /* PŘEVOZNÍ LOĎ – veze panáčky přes moře. Neumí střílet vůbec, zato je
      rychlejší než galeona. Naloď: vyber panáčky a klikni na loď. Vylož:
@@ -34515,7 +34515,7 @@ const JED = {
      Silný jako dva sloni (2×640) a umí se prát, takže se dá i použít v bitvě –
      ale je to sázka, protože jiného už nedostaneš. Nedá se cvičit, každý ho
      má jednoho od začátku hry. */
-  kral:{jm:"Král", ik:"👑", hp:2560, r:22, vel:74, rychlost:76, utok:246, dostrel:38, rychUtoku:1.0,
+  kral:{jm:"Král", ik:"👑", hp:2560, r:22, vel:74, rychlost:104, utok:246, dostrel:38, rychUtoku:1.0,
     cena:{}, cas:0, limit:1, kral:1,
     popis:"O něj se hraje! Když padne, prohrál jsi. Bije třikrát silněji než dřív – ale opatruj si ho."},
 
@@ -37674,7 +37674,7 @@ function postavMenu(){
        ale hned na DRUHÉ kliknutí STARTU se spustí vždy, ať tam po
        kamarádovi zbyl jakýkoli duch. */
     if(G.rezim==="multi" && NET.jsemHost && typeof P2P!=="undefined" && startBlokPokusu===0){
-      const ceka = P2P.spoje.filter(s=>s.stav!=="odpojeno"
+      const ceka = P2P.spoje.filter(s=>s.stav!=="odpojeno" && !(s.rucni && s.stav==="ceka")      // nepoužitá ruční pozvánka není kamarád
         && (!s.hracId || !lobbyHraci.some(h=>h.id===s.hracId)));
       if(ceka.length){
         startBlokPokusu = 1;
@@ -37684,7 +37684,7 @@ function postavMenu(){
       }
     }
     startBlokPokusu = 0;
-    NET.posli({typ:"start", hraci:lobbyHraci, mapa:G.mapa, obt:G.obt, seed:G.seed, velikost:G.velikost, limit:G.limit, rychlost:G.rychlost, v:VERZE});
+    NET.posli({typ:"start", hraci:lobbyHraci, mapa:G.mapa, obt:G.obt, seed:G.seed, velikost:G.velikost, limit:G.limit, rychlost:G.rychlost, cil:G.cil, v:VERZE});
     spustHru();
   };
 }
@@ -37701,7 +37701,7 @@ function ukazNapovedu(){
     • <b>Levé tlačítko</b> – vyber panáčka (nebo táhni myší a vyber víc najednou)<br>
     • <b>Pravé tlačítko</b> – pošli je tam: na strom/zlato/železo = <b>těží</b>, na zvířata = <b>loví jídlo</b>, na nepřítele = <b>útočí</b><br>
     • <b>🍖 Jídlo</b>: nejdřív lov zvěř, pak postav <b>mlýn</b> a kolem něj <b>pole</b>. Na každé pole se vejdou 3 vesničané a nikdy nedojde<br>
-    • <b>🙏 Mnich</b> z kostela sám léčí zraněné. Když má nabito, klikni s ním pravým tlačítkem na nepřítele a přejde k tobě!<br>
+    • <b>🙏 Mnich</b> z kostela sám léčí zraněné. Nebojuje, tak ho hlídej!<br>
     • <b>W A S D</b> / šipky / okraj obrazovky – posouvej mapu, <b>kolečkem myši</b> přibližuješ<br>
     • Vyber <b>Radnici</b> a cvič vesničany. Vesničan umí <b>stavět budovy</b><br>
     • <b>V</b> = všichni vojáci, <b>T</b> = všichni těžit, <b>mezerník</b> = pauza, <b>Esc</b> = zruš stavění<br><br>
@@ -37715,6 +37715,12 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🤝 Hraní s kamarády</b> – připojení kódem je rychlejší a spolehlivější, START funguje na první kliknutí a změny v místnosti vidí hned všichni<br>
+    • <b>🔄 Návrat do hry</b> – když kamarádovi vypadne internet, hra ho sama vrátí zpátky tam, kde byl<br>
+    • <b>🏁 Konec hry pro všechny</b> – výhru, prohru i film teď uvidí i kamarádi<br>
+    • <b>🧭 Průzkumník</b> – toulá se náhodně jako opravdový zvěd a prozkoumá celou mapu<br>
+    • <b>👑 Rychlejší král</b> – král chodí o hodně svižněji<br>
+    • <b>⛪ Mnich jen léčí</b> – neočarovává už nepřátele<br>
     • <b>⚔️ Nové zbraně</b> – každý bojovník má jiný meč, král obrovský plamenný, lučištníci zahnuté luky a pruhované šípy. Bojuje se a střílí skutečněji<br>
     • <b>🔌 Lepší připojování</b> – když to nejde přímo, hra si sama najde náhradní cestu ke kamarádovi<br>
     • <b>😴 Kdo se fláká?</b> – vlevo nahoře vidíš, kolik vesničanů nemá práci. Klikni a hra ti je ukáže<br>
@@ -37735,7 +37741,7 @@ function ukazNovinky(){
     • <b>😴 Vesničané se netoulají</b> – když dotěží a poblízku už nic není, počkají, až jim dáš novou práci<br>
     • <b>🙏 Mnich léčí pomaleji</b> – jednoho vojáka teď uzdravuje asi 20 vteřin<br>
     • <b>🎬 FILM Z BITVY!</b> – po konci hry klikni na FILM Z BITVY. Uvidíš, jak rostlo tvoje město, nejlepší bitvy a na konci zpomaleně, jak padl král. Trvá nejvýš 3 minuty (jen ve 3D)<br>
-    • <b>🙏 Lepší mnich</b> – už se necuká, nikdy nebojuje a pořád léčí. Očarovat někoho umí jednou za 5 minut a stojí trojnásobek<br>
+    • <b>🙏 Lepší mnich</b> – už se necuká, nikdy nebojuje a pořád léčí. Neočarovává<br>
     • <b>✨ Ostřejší obraz</b> – když počítač na chvilku nestíhá, hra se pak sama vrátí ke stínům a ostrému obrazu. Hezčí vrby a siluety<br>
     • <b>💾 UKLÁDÁNÍ HRY!</b> – dej pauzu a klikni na „Uložit hru“. V menu pod ULOŽENÉ HRY pak pokračuješ přesně tam, kde jsi skončil. Hra se navíc každou minutu ukládá sama<br>
     • <b>🙂 I s kamarádem</b> – u uložené hry klikni na S KAMARÁDEM, pošli mu nový kód a on dostane zpátky svoje vojsko i vesnici<br>
@@ -37942,7 +37948,7 @@ function kresliObtiznosti(){
     const b = document.createElement("button");
     b.className = "obtBtn"+(G.obt===i?" on":"");
     b.innerHTML = o.jm+"<br><span style='font-size:10px;opacity:.75;font-weight:normal'>"+o.cz+"</span>";
-    b.onclick = ()=>{ G.obt=i; zvuk("klik"); NET.oznam(); kresliObtiznosti(); kresliLobby(); };
+    b.onclick = ()=>{ if(!jeTvurce()) return; G.obt=i; zvuk("klik"); NET.oznam(); kresliObtiznosti(); kresliLobby(); };
     r.appendChild(b);
   });
 }
@@ -37994,7 +38000,7 @@ const NET = {
   },
   /* funguje posílání mezi okny? (na souboru z plochy většinou ne, na internetu ano) */
   umiSit(){ return typeof BroadcastChannel==="function" && location.protocol!=="file:"; },
-  oznam(){ if(this.kanal && this.jsemHost) this.posli({typ:"stav", hraci:lobbyHraci, mapa:G.mapa, obt:G.obt, seed:G.seed, velikost:G.velikost, limit:G.limit, rychlost:G.rychlost}); },
+  oznam(){ if((this.kanal || P2P.jeHost) && this.jsemHost) this.posli({typ:"stav", hraci:lobbyHraci, mapa:G.mapa, obt:G.obt, seed:G.seed, velikost:G.velikost, limit:G.limit, rychlost:G.rychlost}); },
   prijmi(m){
     if(!m) return;
     if(m.typ==="join" && this.jsemHost){
@@ -38032,7 +38038,7 @@ const NET = {
         civ:   v => CIVKEYS.includes(v),
         ikona: v => CIVKEYS.includes(v),
         tym:   v => Number.isInteger(v) && v>=1 && v<=5,
-        barva: v => Number.isInteger(v) && v>=0 && v<BARVY.length
+        barva: v => Number.isInteger(v) && v>=0 && v<BARVY.length && !lobbyHraci.some(x=>x!==h && x.barva===v)   // dva nesmí mít stejnou
       };
       if(h && smi[m.pole] && smi[m.pole](m.hodnota)){
         h[m.pole] = m.hodnota; this.oznam(); kresliLobby();
@@ -38589,7 +38595,7 @@ const P2P = {
       const h = lobbyHraci.find(x=>x.id===spoj.hracId);
       if(h){
         /* "disconnected" bývá jen chvilkový výpadek wifi. Dáme kamarádovi
-           8 vteřin na návrat a teprve pak za něj začne hrát počítač. */
+           20 vteřin na návrat a teprve pak za něj začne hrát počítač. */
         if(spoj.botTimer) clearTimeout(spoj.botTimer);
         zprava("🔌 "+bezpecnyText(h.jm)+" vypadl – čekám, jestli se vrátí…","zle");
         spoj.botTimer = setTimeout(()=>{
@@ -38602,7 +38608,7 @@ const P2P = {
           if(G.bezi && g) g.bot = true;
           zprava("🤖 Za "+bezpecnyText(h.jm)+" teď hraje počítač.","zle");
           kresliP2P(); kresliLobby();
-        }, 8000);
+        }, 20000);
       }
       kresliP2P(); kresliLobby();
     }else if(G.bezi){
@@ -38663,6 +38669,14 @@ const P2P = {
    ============================================================ */
 SYNC.posledniStav = new Map();
 SYNC.klic = 0;
+SYNC.mrtvi = [];
+SYNC.umrel = function(o){
+  o.mrtvy = true; o.el.classList.add("mrtvy");
+  if(o.druh!=="zdroj")
+    castice(o.x, o.y-o.vel*0.4, o.druh==="budova"?"#a08b6a":"#ff8a7a", o.druh==="budova"?14:7);
+  const el=o.el; setTimeout(()=>el.remove(),520);
+  odeber(o);
+};
 
 SYNC.zabalSnimek = function(){
   const plny = (--this.klic <= 0);
@@ -38710,7 +38724,7 @@ SYNC.zabalSnimek = function(){
      mu to strop zmenšilo na pm&127. Proto teď dva bajty na každé číslo
      a příznaky zvlášť. */
   /* v132: +4 bajty jídlo → hlavička hráče má 21 bajtů */
-  const hl = 8 + G.hraci.length*21 + (plny? 2+zivi.length*3 : 2);
+  const hl = 8 + G.hraci.length*21 + (plny? 2+zivi.length*3 : 2+(this.mrtvi=this.mrtvi.filter(m=>m[1]-->0)).length*2);
   const buf = new ArrayBuffer(hl + zaznamy.length*13);
   const dv = new DataView(buf);
   let p = 0;
@@ -38742,7 +38756,10 @@ SYNC.zabalSnimek = function(){
     dv.setUint16(p, zivi.length); p+=2;
     for(const id of zivi){ dv.setUint16(p, id&0xffff); p+=2; dv.setUint8(p++, 0); }
   }else{
-    dv.setUint16(p, 0); p+=2;
+    /* v146: kdo právě padl (třikrát po sobě, kdyby se balíček ztratil) – jinak
+       by u kamaráda mrtví ještě dvě vteřiny stáli, než přijde celý obrázek */
+    dv.setUint16(p, this.mrtvi.length); p+=2;
+    for(const m of this.mrtvi){ dv.setUint16(p, m[0]&0xffff); p+=2; }
   }
   return buf;
 };
@@ -38851,6 +38868,7 @@ SYNC.prijmiBin = function(u8){
       z.mrtvy=true; z.el.classList.add("mrtvy"); const el=z.el; setTimeout(()=>el.remove(),520); odeber(z);
     }
   }
+  if(!plny) for(let i=0;i<kolikZivych;i++){ const o = podleId.get(dv.getUint16(p)); p+=2; if(o && !o.mrtvy && G.ents.includes(o)) this.umrel(o); }
   G.cas = cas;
   const ziviHraci = G.hraci.filter(h=>!h.porazen);
   if(!G.konec && ziviHraci.length && [...new Set(ziviHraci.map(h=>h.tym))].length<=1 && !MY().porazen) vyhra();
@@ -39230,7 +39248,7 @@ P2P.majakHost = function(m){
     /* 7 kamarádů + hostitel = 8 hráčů, jak slibuje lobby. A když je plno,
        musí se to říct – dřív se to jen mlčky zahodilo a kamarád koukal do
        prázdna, dokud mu po 20 vteřinách nevyskočilo nepravdivé hlášení. */
-    if(this.spoje.filter(s=>s.stav!=="odpojeno").length >= 7){
+    if(this.spoje.filter(s=>s.stav!=="odpojeno" && !(s.rucni && s.stav==="ceka")).length >= 7){
       MAJAK.posli(src, "ANSWER", {chyba:"PLNO"}, spojId);
       return;
     }
@@ -39551,6 +39569,7 @@ P2P.posliVsem = function(m, kromě, spolehlive){
     const rychly = (bin && !spolehlive && s.kanalStav && s.kanalStav.readyState==="open");
     const k = rychly ? s.kanalStav : s.kanal;
     if(!k || k.readyState!=="open") continue;
+    if(bin && k.bufferedAmount > (rychly ? 60000 : 400000)) continue;     // pomalý internet: radši vynechat obrázek než je hromadit a zpožďovat (v146)
     try{ k.send(data); }catch(e){}
   }
 };
@@ -39804,7 +39823,6 @@ obnovStavSite = function(){
 /* posíláme častěji (10× za vteřinu místo 6×) */
 const posliSnimekPred = SYNC.posli.bind(SYNC);
 SYNC.posli = function(dt){
-  this.cas += dt;
   /* v43: s víc kamarády roste cena KAŽDÉHO odeslání (jde zvlášť každému
      spojení), ne cena SESTAVENÍ balíčku (ta je jen jednou). Při 5 kamarádech
      tak posílání 10x/s = 50 skutečných přenosů za vteřinu. Mírně to zpomalíme
@@ -39815,9 +39833,11 @@ SYNC.posli = function(dt){
      zrychli") – dokresli() mezi snímky dál plynule domýšlí pohyb, takže
      na obrazovce to skoro není vidět, ale reálných přenosů za vteřinu je
      méně, což je přesně to, co "seká" nejvíc, když je víc lidí najednou. */
-  const prah = spoju > 3 ? 0.2 : (spoju > 1 ? 0.15 : 0.1);
-  if(this.cas < prah) return;
-  this.cas = 0;
+  const prah = spoju > 3 || P2P.spoje.some(s => s.rele && s.stav === "spojeno") ? 0.2 : (spoju > 1 ? 0.15 : 0.1);
+  /* v146: podle opravdových hodin – na pomalejším počítači je dt oříznuté a
+     kamarádi by dostávali obrázek dvakrát míň často, než mají */
+  const ted = performance.now()/1000; if(ted - (this.kdy||0) < prah-.008) return;
+  this.kdy = ted;
   if(!P2P.zivychSpoju() && !NET.kanal) return;
   try{
     const buf = this.zabalSnimek();
@@ -41752,48 +41772,118 @@ zautoc = function(e, cil, dt){
   return zautocPredPruzkumem(e, cil, dt);
 };
 
-/* ---- kam se má jet podívat: nejbližší místo, kde ještě nebyl ----
-   POZOR (v43 oprava): dřív se ptalo sdílené mlhy MLHA.znam – ta ale patří
-   TOMU, KDO ZROVNA SIMULUJE (na hostiteli je to hostitelova vlastní mlha),
-   ne majiteli průzkumníka! V multiplayeru tak hostitel počítal kamarádova
-   skauta podle SVÉ mlhy – když měl hostitel už prozkoumáno všude, skaut
-   se hned „vzdal", i když ho kamarád sám ještě nikam neposlal. Teď si
-   každý skaut vede VLASTNÍ seznam navštívených políček (na jednotce),
-   nezávisle na tom, kdo ho zrovna počítá. */
-function nejblizsiNeznamo(e){
-  /* Na přání "kdyz prestane automaticky zkoumat tak neproskouma vsechno...
-     chybeji mu kusy pevniny" – 480px políčko bylo na velkých mapách (a
-     hlavně na členité Celé Zeměkouli, kde je souš plná zátok a poloostrovů)
-     moc hrubé: stačilo, aby vyšel přesný STŘED políčka do vody, a celé
-     celé políčko se přeskočilo jako "voda", i když kus z něj byla souš.
-     Jemnější síť tohle výrazně omezí (víc, menších políček = přesnější
-     odhad, kde ještě souš je). */
-  const krok = 260;
-  if(!e.navstiveno) e.navstiveno = new Set();
-  const sl = Math.max(1, Math.ceil(SVET_W/krok)), ra = Math.max(1, Math.ceil(SVET_H/krok));
-  e.navstiveno.add(Math.floor(e.x/krok) + "," + Math.floor(e.y/krok));
-  /* Na přání "pruzkumnik kdyz automaticky zkouma tak se zasekne u more" –
-     nestačí, že je cílový bod souš (viz sucho() níž) – pěšák se tam musí
-     umět i DOJÍT. Bez týhle podmínky si klidně vybral bod na jiném
-     ostrově přes moře, došel na břeh a zůstal tam navěky trčet. Teď se
-     bere jen totéž propojené kus souše, na kterém zvěd zrovna stojí
-     (TEREN.oblastBodu – p18.html). */
-  const mojeOblast = (typeof TEREN !== "undefined" && TEREN.pripraven) ? TEREN.oblastBodu(e.x, e.y) : -1;
-  let nej = null, nd = Infinity;
-  for(let gy = 0; gy < ra; gy++){
-    for(let gx = 0; gx < sl; gx++){
-      const key = gx + "," + gy;
-      if(e.navstiveno.has(key)) continue;
-      const sx = gx*krok + krok/2, sy = gy*krok + krok/2;
-      if(typeof TEREN !== "undefined" && TEREN.pripraven && !TEREN.sucho(sx, sy)) continue;
-      if(mojeOblast>=0 && TEREN.oblastBodu(sx, sy) !== mojeOblast) continue;
-      const d = dist2(e.x, e.y, sx, sy);
-      if(d < nd){ nd = d; nej = {x:sx, y:sy}; }
+/* ---- PRŮZKUM (v146): „ať zkoumá normálně, ne pravidelně do obdélníku"
+   Dřív jel zvěd vždycky k NEJBLIŽŠÍMU čtverečku, kde ještě nestál, a tak mapu
+   objížděl jako sekačka trávy. Teď se dívá na to, co je pro JEHO tým opravdu
+   černé, a vybírá si místo, ze kterého uvidí hodně nového:
+   - nejede až ke kraji mapy, stačí mu tam dohlédnout,
+   - toulá se: má náladu jet nějakým směrem a ta se náhodně mění,
+   - na konci dojede i pro malé zapomenuté kousky, takže nic nezůstane.
+   Mlha MLHA.znam patří tomu, kdo simuluje, proto si hostitel vede mlhu
+   každého týmu zvlášť (PRUZKUM.tymy). */
+const PRUZKUM = {
+  bunky: null, tymy: null, dosahy: null, cas: -9, stavy: null,
+  start(){ this.bunky = TEREN.bunky; this.tymy = new Map(); this.dosahy = new Map(); this.stavy = new WeakMap(); this.cas = -9; },
+  tym(side){ const h = G.hraci[side]; return h ? h.tym : "s"+side; },
+  pole(t){ let z = this.tymy.get(t); if(!z) this.tymy.set(t, z = new Uint8Array(TEREN.sl*TEREN.ra)); return z; },
+  /* co tenhle tým už viděl; u mého týmu přesně to, co mám na obrazovce */
+  zna(side){
+    const t = this.tym(side);
+    return MLHA.zap && MLHA.znam && MLHA.znam.length === TEREN.bunky.length && t === MLHA.mujTym() ? MLHA.znam : this.pole(t);
+  },
+  /* jednou za půl vteřiny každý tým odkryje, co vidí (o chlup míň než ve skutečnosti, ať nezbydou tečky) */
+  hlidej(){
+    if(!TEREN.pripraven) return;
+    if(this.bunky !== TEREN.bunky || G.cas < this.cas-1) this.start();
+    if(G.cas-this.cas < .5) return;
+    this.cas = G.cas; const sl = TEREN.sl, ra = TEREN.ra;
+    for(const L of [G.jednotky, G.budovy]) for(const e of L){
+      if(e.mrtvy) continue;
+      const z = this.zna(e.side); if(z === MLHA.znam) continue;
+      this.kolem(e.x, e.y, MLHA.dohled(e)-15, i => { z[i] = 1; });
     }
+  },
+  kolem(x, y, r, fn){
+    const sl = TEREN.sl, ra = TEREN.ra, rr = r*r, a0 = Math.max(0, Math.floor((x-r)/40)), a1 = Math.min(sl-1, Math.floor((x+r)/40)), b0 = Math.max(0, Math.floor((y-r)/40)), b1 = Math.min(ra-1, Math.floor((y+r)/40));
+    for(let b = b0; b <= b1; b++){ const dy = b*40+20-y; for(let a = a0; a <= a1; a++){ const dx = a*40+20-x; if(dx*dx+dy*dy <= rr) fn(b*sl+a); } }
+  },
+  /* co se dá z téhle pevniny vůbec dohlédnout + kde se dá v každém bloku 160×160 stát (spočítá se jednou) */
+  dosah(ob, r){
+    const k = ob+"/"+r; let D = this.dosahy.get(k); if(D) return D;
+    const sl = TEREN.sl, ra = TEREN.ra, O = TEREN.oblast, jde = new Uint8Array(sl*ra), hs = Math.ceil(sl/4), hr = Math.ceil(ra/4), stoj = new Int32Array(hs*hr).fill(-1), jak = new Float32Array(hs*hr).fill(1e9);
+    for(let y = 0; y < ra; y++) for(let x = 0; x < sl; x++){
+      const i = y*sl+x; if(O[i] !== ob) continue; jde[i] = 1;
+      const kraj = x === 0 || y === 0 || x === sl-1 || y === ra-1 || O[i-1] !== ob || O[i+1] !== ob || O[i-sl] !== ob || O[i+sl] !== ob;
+      if(kraj) this.kolem(x*40+20, y*40+20, r, j => { jde[j] = 1; });
+      const h = (y>>2)*hs+(x>>2), d = Math.hypot((x&3)-1.5, (y&3)-1.5)+(kraj ? 3 : 0); if(d < jak[h]){ jak[h] = d; stoj[h] = i; }
+    }
+    D = {jde, stoj, hs, hr, r}; this.dosahy.set(k, D); return D;
+  },
+  kolik(z, D, x, y){ let n = 0; this.kolem(x, y, D.r+10, i => { if(D.jde[i] && !z[i]) n++; }); return n; },
+  stav(e){ let s = this.stavy.get(e); if(!s) this.stavy.set(e, s = {smer: Math.random()*6.283, zakaz: new Map(), vzdal: new Set(), c: null, n: 0, ted: 0, zas: 0}); return s; },
+  /* kam teď? */
+  vyber(e){
+    const ob = TEREN.oblastBodu(e.x, e.y); let o = ob;
+    if(o < 0) for(const [a, b] of [[40,0],[-40,0],[0,40],[0,-40],[40,40],[-40,-40],[40,-40],[-40,40]]) if((o = TEREN.oblastBodu(e.x+a, e.y+b)) >= 0) break;
+    if(o < 0) return null;
+    const s = this.stav(e), z = this.zna(e.side), dohled = MLHA.dohled(e), D = this.dosah(o, dohled-45), {hs, hr, stoj, jde} = D, sl = TEREN.sl, ra = TEREN.ra, cer = new Uint8Array(hs*hr);
+    let zbyva = 0;
+    for(let y = 0; y < ra; y++){ const h = (y>>2)*hs; for(let x = 0, i = y*sl; x < sl; x++, i++) if(jde[i] && !z[i]){ cer[h+(x>>2)]++; zbyva++; } }
+    if(!zbyva) return null;
+    /* nálada se časem stočí jinam */
+    s.smer += (Math.random()-.5)*(Math.random() < .3 ? 3.4 : 1.3);
+    const R = Math.max(1, Math.round(dohled*.8/160)), vuk = [];
+    for(let b = -R; b <= R; b++) for(let a = -R; a <= R; a++) if(Math.hypot(a, b)*160 <= dohled*.8) vuk.push([a, b]);
+    const daleko = 450+Math.random()*650, ostatni = [];
+    for(const j of G.jednotky) if(j !== e && j.zkouma && !j.mrtvy && this.tym(j.side) === this.tym(e.side)){ const q = this.stav(j); if(q.c) ostatni.push(q.c); }
+    let nej = null, ns = 0;
+    for(let hy = 0; hy < hr; hy++) for(let hx = 0; hx < hs; hx++){
+      const h = hy*hs+hx, i = stoj[h]; if(i < 0 || s.zakaz.get(h) > G.cas) continue;
+      let n = 0; for(const [a, b] of vuk){ const x = hx+a, y = hy+b; if(x >= 0 && y >= 0 && x < hs && y < hr) n += cer[y*hs+x]; }
+      if(!n) continue;
+      const x = (i%sl)*40+20, y = ((i/sl)|0)*40+20, dx = x-e.x, dy = y-e.y, d = Math.hypot(dx, dy);
+      let v = Math.pow(n/(vuk.length*16), .7)*Math.exp(-d/daleko)*(.5+.5*Math.cos(Math.atan2(dy, dx)-s.smer)*.8)*(.7+Math.random()*.6);
+      for(const q of ostatni) if(Math.hypot(q.x-x, q.y-y) < 900) v *= .25;
+      if(v > ns && this.kolik(z, D, x, y) > 0){ ns = v; nej = {x, y, h}; }
+    }
+    /* poslední zapomenutá políčka: najdi k nim nejbližší místo, odkud jsou vidět */
+    if(!nej){
+      let nd = 1e18, cil = -1;
+      for(let i = 0; i < z.length; i++) if(jde[i] && !z[i] && !s.vzdal.has(i)){ const d = (i%sl*40+20-e.x)**2+(((i/sl)|0)*40+20-e.y)**2; if(d < nd){ nd = d; cil = i; } }
+      if(cil < 0) return null;
+      const cx = cil%sl*40+20, cy = ((cil/sl)|0)*40+20; let bd = 1e18;
+      this.kolem(cx, cy, dohled-30, i => { if(TEREN.oblast[i] !== o) return; const x = i%sl*40+20, y = ((i/sl)|0)*40+20, d = (x-e.x)**2+(y-e.y)**2; if(d < bd){ bd = d; nej = {x, y, h: -1, b: cil}; } });
+      if(!nej){ s.vzdal.add(cil); return this.vyber(e); }
+    }
+    s.smer = Math.atan2(nej.y-e.y, nej.x-e.x); nej.n = Math.max(1, this.kolik(z, D, nej.x, nej.y)); nej.D = D;
+    return nej;
+  },
+  zamorem(e){ const z = this.zna(e.side), B = TEREN.bunky; let n = 0; for(let i = 0; i < z.length; i++) if(!z[i] && B[i] === 0 && ++n > 12) return true; return false; },
+  /* sem se nedostal (hradba, les…): zkus to za chvíli, po třetí už ne */
+  nejde(e){
+    const s = this.stav(e), c = s.c; if(!c) return; s.zaraz = (s.zaraz||0)+1;
+    if(c.h < 0) s.vzdal.add(c.b); else { const k = "p"+c.h, p = (s.zakaz.get(k)||0)+1; s.zakaz.set(k, p); s.zakaz.set(c.h, p > 2 ? Infinity : G.cas+45); }
+    s.c = null;
+  },
+  krok(e, dt){
+    const s = this.stav(e); if((s.ted -= dt) > 0 && (e.stav === "jdi" || !s.c)) return true;
+    s.ted = .4;
+    if(s.c){
+      const c = s.c, d = Math.hypot(c.x-e.x, c.y-e.y), n = this.kolik(this.zna(e.side), c.D, c.x, c.y);
+      if(n === 0 || (n < c.n*.05 && d < 500)) s.c = null;                       // už to vidí – jede dál a nezastavuje
+      else if(d < 45){ if((s.zas += .4) > 1.2) this.nejde(e); }                 // stojí tam, a pořád nic
+      else if(Math.hypot(e.x-s.px, e.y-s.py) < 14){ if((s.zas += .4) > 2.8) this.nejde(e); }
+      else s.zas = s.zaraz = 0;
+      s.px = e.x; s.py = e.y;
+    }
+    if(s.c){ if(e.stav !== "jdi" || !e.cil){ e.stav = "jdi"; e.cil = {x: s.c.x, y: s.c.y}; e.cilE = null; } return true; }
+    /* dvakrát po sobě se nehnul z místa: ucouvne doprostřed políčka vedle a pak teprve dál */
+    if(s.zaraz >= 2){ s.zaraz = 0; const V = []; for(let b = -2; b <= 2; b++) for(let a = -2; a <= 2; a++){ const x = (Math.floor(e.x/40)+a)*40+20, y = (Math.floor(e.y/40)+b)*40+20; if(cestaPoZemi(e.x, e.y, x, y, e) && TEREN.sucho(x, y)) V.push({x, y}); } if(V.length){ e.stav = "jdi"; e.cil = V[Math.random()*V.length|0]; e.cilE = null; s.ted = 1.2; return true; } }
+    s.c = this.vyber(e); s.zas = 0; s.px = s.py = -1e9;
+    if(!s.c) return false;
+    e.stav = "jdi"; e.cil = {x: s.c.x, y: s.c.y}; e.cilE = null; return true;
   }
-  if(!nej) e.navstiveno.clear();   // prošel vše – klidně zase odznova, mapa se nemění
-  return nej;
-}
+};
 
 /* ---- kdo umí "Zkoumat": zdarma daný průzkumník (nikdy nebojuje) i obyčejný
    vycvičený jezdec na koni (ten dál normálně bojuje, zkoumání je jen navíc) ---- */
@@ -41806,18 +41896,13 @@ updJednotku = function(e, dt){
     /* nikdy nebojuje – kdyby ho něco navedlo na útok (třeba odveta), zruš to */
     e.stav = "stoj"; e.cilE = null;
   }
+  if(!SYNC.jsemKlient()) PRUZKUM.hlidej();
   /* jezdec smí zkoumat, ale když se do něčeho strefí (stav="utok"), ať to
      nejdřív dobojuje – teprve pak si najde další neprozkoumané místo */
-  if(umiZkoumat(e.kind) && e.zkouma && e.stav !== "utok"){
-    e.zkoumCas = (e.zkoumCas || 0) - dt;
-    const dosel = e.stav !== "jdi" || !e.cil;
-    if(dosel || e.zkoumCas <= 0){
-      const c = nejblizsiNeznamo(e);
-      if(c){ e.stav = "jdi"; e.cil = c; e.cilE = null; e.zkoumCas = 12; }
-      else if(dosel){
-        e.zkouma = false;
-        if(jeMuj(e.side)) zprava("🔭 Zvěd obhlédl, co se dalo.","dobre");
-      }
+  if(umiZkoumat(e.kind) && e.zkouma && e.stav !== "utok" && !SYNC.jsemKlient() && TEREN.pripraven){
+    if(!PRUZKUM.krok(e, dt)){
+      e.zkouma = false; e.stav = "stoj"; e.cil = null;
+      if(jeMuj(e.side)) zprava(PRUZKUM.zamorem(e) ? "🔭 Zvěd prozkoumal všechno, kam dojde. Zbytek je za mořem – naloď ho na loď!" : "🔭 Zvěd prozkoumal celou mapu!","dobre");
     }
   }
   return updJednotkuPredPruzkumem(e, dt);
@@ -41837,7 +41922,7 @@ function prepniZkoumani(){
   if(!moji.length) return;
   const zapnout = !moji[0].zkouma;
   if(SYNC.jsemKlient()){
-    NET.posli({typ:"cmd", cmd:"zkoumat", side:G.ja, ids:moji.map(u=>u.id), zap:zapnout});
+    NET.posli({typ:"cmd", cmd:"zkoumat", side:G.ja, ids:moji.map(u=>u.id), zap:zapnout, mlha: zapnout && MLHA.znam ? mlhaZabal(MLHA.znam) : null});
   }else{
     moji.forEach(u => { u.zkouma = zapnout; if(!zapnout){ u.stav = "stoj"; u.cil = null; } });
   }
@@ -41849,6 +41934,7 @@ function prepniZkoumani(){
 const provedCiziPredPruzkumem = SYNC.provedCizi.bind(SYNC);
 SYNC.provedCizi = function(m){
   if(m.cmd === "zkoumat"){
+    if(m.zap && typeof m.mlha === "string" && TEREN.pripraven){ PRUZKUM.hlidej(); try{ const z = PRUZKUM.zna(m.side); if(z !== MLHA.znam) mlhaRozbal(m.mlha, z); }catch(e){} }   // co kamarád vidí na své mapě
     (m.ids || []).map(id => G.ents.find(o => o.id === id))
       .filter(o => o && !o.mrtvy && o.side === m.side && umiZkoumat(o.kind))
       .forEach(u => { u.zkouma = !!m.zap; if(!m.zap){ u.stav = "stoj"; u.cil = null; } });
@@ -42019,7 +42105,7 @@ jdiK = function(e, tx, ty, dt, odstup){
   if(e.cesta && e.cesta.length){
     let b = e.cesta[e.cestaKrok || 0];
     /* přeskoč body, které už máme za sebou nebo na které vidíme */
-    while(b && (dist2(e.x, e.y, b.x, b.y) < 26 ||
+    while(b && (dist2(e.x, e.y, b.x, b.y) < (e.cesta[(e.cestaKrok||0)+1] && !(e.cestaStoji > .5) ? 6 : 26) ||
                (e.cesta[(e.cestaKrok||0)+1] && !(e.cestaKouk > G.cas && e.cestaKouk-G.cas < .3) && ((e.cestaKouk = G.cas+.1), true) &&
                 cestaVolnaBudov(e.x, e.y, e.cesta[(e.cestaKrok||0)+1].x, e.cesta[(e.cestaKrok||0)+1].y, e)))){
       e.cestaKrok = (e.cestaKrok || 0) + 1;
@@ -42027,6 +42113,9 @@ jdiK = function(e, tx, ty, dt, odstup){
     }
     if(!b){ e.cesta = null; return jdiKPredObchazenim(e, tx, ty, dt, odstup); }
     jdiKPredObchazenim(e, b.x, b.y, dt, 4);
+    /* v146: stojí na místě, i když má jít (roh vody, dav) – za vteřinu si cestu spočítá znovu */
+    if(Math.abs(e.x-(e.cestaSX||0))+Math.abs(e.y-(e.cestaSY||0)) > 9){ e.cestaSX = e.x; e.cestaSY = e.y; e.cestaStoji = 0; }
+    else if((e.cestaStoji = (e.cestaStoji||0)+dt) > 1){ e.cestaStoji = 0; e.cesta = null; e.cestaCas = 0; }
     e.zasek = 0;                            // jde po cestě, není zaseknutý
     return false;                           // ještě není u skutečného cíle
   }
@@ -44785,6 +44874,9 @@ spustHru = function(){
 const kresliMapyPredNahledem = kresliMapy;
 kresliMapy = function(){
   kresliMapyPredNahledem.apply(this, arguments);
+  kresliVelkyNahled();
+};
+function kresliVelkyNahled(){
   const mriz = document.getElementById("mapyMriz");
   if(!mriz || typeof nakresliNahled !== "function") return;
   let vel = document.getElementById("velkyNahled");
@@ -46366,7 +46458,7 @@ if(typeof P2P !== "undefined" && P2P.zprava){
           spoj.startZnovu = true;                   // ať se to nepošle dvakrát
           spoj.kanal.send(JSON.stringify({typ:"start", hraci:lobbyHraci,
             mapa:G.mapa, obt:G.obt, seed:G.seed, velikost:G.velikost,
-            limit:G.limit, rychlost:G.rychlost, v:VERZE}));
+            limit:G.limit, rychlost:G.rychlost, cil:G.cil, v:VERZE}));
           /* Vracející se hráč si mapu přepočítá ze semínka (stejné jako u
              ostatních), ale ROZEHRANOU hru (postavené budovy, natrénované
              jednotky, vytěžené suroviny) zná jen z binárních snímků
@@ -46786,7 +46878,7 @@ NET.posli = function(m){
 };
 const prijmiPredCilemHry = NET.prijmi;
 NET.prijmi = function(m){
-  if(m && m.typ === "stav" && m.cil != null) G.cil = m.cil;
+  if(m && (m.typ === "stav" || m.typ === "start") && m.cil != null) G.cil = m.cil;
   return prijmiPredCilemHry(m);
 };
 
@@ -46826,9 +46918,8 @@ function wizKresli(){
     O.innerHTML = `<div class="sekce">
         <h3>Kamarádi</h3>
         <div class="obtRada" id="wizKamaradRada"></div>
-        <div style="margin-top:6px;opacity:.75;font-size:13px">Pro každého hned připravíme
-        pozvánku, ať ji máš rovnou po ruce – jen ji pošleš (WhatsApp, Messenger…) a on se
-        přidá přes JOIN A GAME.</div>
+        <div style="margin-top:6px;opacity:.75;font-size:13px">V dalším okně uvidíš
+        <b>kód ze tří znaků</b>. Pošli ho všem kamarádům – každý dá JOIN A GAME a napíše ho.</div>
       </div>
       <div class="sekce">
         <h3>Boti (počítačoví soupeři)</h3>
@@ -46836,11 +46927,11 @@ function wizKresli(){
       </div>
       <div style="margin-top:8px;opacity:.75;font-size:13px" id="wizCelkem"></div>`;
     const rK = document.getElementById("wizKamaradRada");
-    for(let n=0; n<=5; n++){
+    for(let n=0; n<=7; n++){
       const b = document.createElement("button");
       b.className = "obtBtn" + (wizKamaradu===n ? " on" : "");
       b.textContent = String(n);
-      b.onclick = () => { wizKamaradu = n; zvuk("klik"); wizKresli(); };
+      b.onclick = () => { wizKamaradu = n; wizBotu = Math.min(wizBotu, 7-n); zvuk("klik"); wizKresli(); };
       rK.appendChild(b);
     }
     const rB = document.getElementById("wizBotRada");
@@ -46848,7 +46939,7 @@ function wizKresli(){
       const b = document.createElement("button");
       b.className = "obtBtn" + (wizBotu===n ? " on" : "");
       b.textContent = String(n);
-      b.onclick = () => { wizBotu = n; zvuk("klik"); wizKresli(); };
+      b.onclick = () => { wizBotu = n; wizKamaradu = Math.min(wizKamaradu, 7-n); zvuk("klik"); wizKresli(); };      // dohromady nejvíc 8
       rB.appendChild(b);
     }
     document.getElementById("wizCelkem").textContent =
@@ -46912,11 +47003,8 @@ async function wizHotovo(){
     lobbyHraci = lobbyHraci.filter(h=>h!==posledni);
   }
   NET.oznam(); kresliLobby();
-  // rovnou připravíme tolik pozvánek, kolik kamarádů hráč zvolil v kroku 1
-  for(let slot=1; slot<=wizKamaradu; slot++){
-    try{ pozvankyKod[slot] = await P2P.pozvanka(slot); }catch(e){}
-    if(typeof kresliP2P==="function") kresliP2P();
-  }
+  /* v146: ruční pozvánky se už dopředu nezakládají – zabíraly místo opravdovým
+     kamarádům („je plno") a START kvůli nim šel až napodruhé. Vyrobí se na kliknutí. */
 }
 
 /* POZOR: postavMenu() (jinde v kódu) nastavuje bMulti.onclick = ...
@@ -50640,7 +50728,9 @@ zvuk = function(t){
    ------------------------------------------------------------ */
 const MNICH_NABIJI = 300, MNICH_DOSAH = 150, MNICH_KOUZLO = 240, MNICH_LECI = 6;
 function lzeLecit(m, o){ return !o.mrtvy && o!==m && o.side>=0 && !jeNepritel(m.side, o.side) && o.hp < o.maxHp-0.5 && !JED[o.kind].stroj && !JED[o.kind].lod && !o.naPalube; }
-function lzeOcarovat(m, o){ return o && !o.mrtvy && o.druh==="jednotka" && jeNepritel(m.side, o.side) && o.kind!=="kral" && !JED[o.kind].lod && !o.naPalube; }
+/* v146: na přání dítěte mnich neočarovává, jen léčí (true = zase by to uměl) */
+const MNICH_CARUJE = false;
+function lzeOcarovat(m, o){ return MNICH_CARUJE && o && !o.mrtvy && o.druh==="jednotka" && jeNepritel(m.side, o.side) && o.kind!=="kral" && !JED[o.kind].lod && !o.naPalube; }
 function zacniCarovat(m, cil, bezReci){
   const rekni = (t, z) => { if(!bezReci && jeMuj(m.side)) zprava(t, z); };
   if(!lzeOcarovat(m, cil)){
@@ -50661,7 +50751,7 @@ function bodPred(m, n, d){ const k = dist(m, n)||1; return {x: n.x+(m.x-n.x)/k*d
 /* kliknutí na nepřítele: sám mnich čaruje; když jde s vojáky, jen je doprovází a léčí
    (nabité kouzlo se tak nevyplýtvá omylem) */
 function mnichNaNepritele(m, cil, jenMnisi){
-  if(jenMnisi){ zacniCarovat(m, cil); return; }
+  if(jenMnisi && MNICH_CARUJE){ zacniCarovat(m, cil); return; }
   m.caruje = null; m.cilE = null; m.hlidka = null; if(dist(m, cil) > 260){ m.stav = "jdi"; m.cil = bodPred(m, cil, 230); m.lecCesta = null; }
 }
 function mnichZa(m, c, dt){
@@ -50670,7 +50760,7 @@ function mnichZa(m, c, dt){
   m.lecP = .7; m.stav = "jdi"; m.cil = {x: c.x, y: c.y}; m.lecCesta = m.cil;
 }
 function mnichKrok(m, dt){
-  m.kouzlo = Math.min(100, (m.kouzlo||0) + dt*100/MNICH_NABIJI);
+  m.kouzlo = MNICH_CARUJE ? Math.min(100, (m.kouzlo||0) + dt*100/MNICH_NABIJI) : 0;
   m.leci = false; m.lecTed = null;
   /* mnich nikdy nebojuje: rozkaz k útoku pro něj znamená „pojď s ostatními a leč" */
   if(m.stav==="utok" || m.cilE){
@@ -50764,7 +50854,7 @@ obnovPanel = function(){
   const A = document.getElementById("akce"), e = G.sel[0];
   if(!A || !e || e.mrtvy || G.konec) return r;
   const mnisi = G.sel.filter(u => jeMuj(u.side) && JED[u.kind] && JED[u.kind].leci && !u.mrtvy);
-  if(mnisi.length){
+  if(mnisi.length && MNICH_CARUJE){
     const nab = Math.max(...mnisi.map(m => m.kouzlo||0)), hot = nab >= 100;
     A.insertBefore(tlacitko("✨", "Očarovat", hot ? "NABITO!" : "za "+mnichZbyva(nab), hot, tlacitkoOcarovat,
       "<b>Očarovat nepřítele</b><br>Mnich si vybere nejlepší nepřátelskou jednotku poblíž a ta přejde k tobě. "
@@ -53147,17 +53237,30 @@ class ReleBrana {
   }
   prihlas(t){ this.ws.send(this.paket(0x82, new Uint8Array([0, 1]), ReleBrana.txt(t), new Uint8Array([0]))); }
   odber(t, f){ this.odbery.set(t, f); if(this.zive) this.prihlas(t); }
-  posli(t, d){ if(!this.zive || !this.ws || this.ws.readyState !== 1) return false; try{ this.ws.send(this.paket(0x30, ReleBrana.txt(t), d)); return true; }catch(e){ return false; } }
+  /* druhý server unese 10 zpráv za vteřinu na připojení a zbytek TIŠE zahodí
+     (změřeno 26. 12.) – proto fronta a nejvýš 8 za vteřinu */
+  get pomaly(){ return this.url !== RELE.SERVERY[0]; }
+  dobij(){ const t = Date.now()/1000; this.zas = Math.min(7, (this.zas === undefined ? 7 : this.zas)+(t-(this.zasT||t))*8); this.zasT = t; return this.zas; }
+  posli(t, d){
+    if(!this.pomaly) return this.vysli(t, d); if(!this.zive) return false; const F = this.fronta = this.fronta||[];
+    if(!F.length && this.dobij() >= 1){ this.zas--; return this.vysli(t, d); } if(F.length < 80) F.push([t, d]); return true;
+  }
+  vysli(t, d){ if(!this.zive || !this.ws || this.ws.readyState !== 1) return false; try{ this.ws.send(this.paket(0x30, ReleBrana.txt(t), d)); return true; }catch(e){ return false; } }
   tik(ted){
+    if(this.fronta && this.zive) while(this.fronta.length && this.dobij() >= 1){ this.zas--; this.vysli(...this.fronta.shift()); }
     if(this.konec) return; if(!this.ws){ if(ted-this.zkus > 2500) this.pripoj(); return; }
     if(!this.zive){ if(ted-this.zkus > 12000) try{ this.ws.close(); }catch(e){} return; }
     if(ted-this.ping > 25000){ this.ping = ted; try{ this.ws.send(new Uint8Array([0xC0, 0])); }catch(e){} }
     if(ted-this.slyset > 70000){ const w = this.ws; this.ws = null; this.zive = false; try{ w.close(); }catch(e){} }
   }
+  smi(){ return !this.pomaly || !(this.fronta && this.fronta.length) && this.dobij() >= 3; }      // obrázky světa jen když je volno, rozkazy mají přednost
   zavri(){ this.konec = true; const w = this.ws; this.ws = null; this.zive = false; if(w) try{ w.close(); }catch(e){} }
 }
 
 /* ---------- jeden zašifrovaný drát k jednomu kamarádovi ----------
+   v146: vede oběma servery najednou. Co se na jednom ztratí, doručí druhý, a
+   jede se přes ten, který zrovna funguje (první je lepší: druhý při náporu
+   zahazuje zprávy, proto se mu jich posílá málo).
    druh: 0 text, 1 data (obojí spolehlivě a v pořadí), 2 rychlá data, 3 potvrzení, 4 žiju, 5 konec */
 class ReleLinka {
   constructor(brana, kam, gid){ Object.assign(this, {brana, kam, gid, klic: null, ven: new Map(), sn: 0, cekam: 0, vcas: new Map(), slyset: Date.now(), ziju: 0, otevreno: false, mrtva: false, radaV: Promise.resolve(), radaD: Promise.resolve(), potvrd: false, C: 0});
@@ -53165,16 +53268,24 @@ class ReleLinka {
     this.rozkazy = kan("rozkazy"); this.stav = kan("stav"); this.pc = {close: () => L.zavri(), connectionState: "connected", signalingState: "stable", rele: true}; }
   async dohodni(par, cizi){ const k = await crypto.subtle.importKey("raw", cizi, {name: "ECDH", namedCurve: "P-256"}, false, []); this.klic = await crypto.subtle.deriveKey({name: "ECDH", public: k}, par.privateKey, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]); }
   data(d, rychle){
-    if(this.mrtva) return; if(rychle){ if(this.brana.ws && this.brana.ws.bufferedAmount > 250000) return; this.balik(2, 0, new Uint8Array(d)); return; }
-    const t = typeof d === "string", b = t ? RELE_T.encode(d) : new Uint8Array(d.slice(0)), n = this.sn++; this.ven.set(n, {dr: t ? 0 : 1, b, t: Date.now()}); this.balik(t ? 0 : 1, n, b);
+    if(this.mrtva) return; if(rychle){ const w = this.ven4(this.brana); if(w.ws && w.ws.bufferedAmount > 60000 || !w.smi()) return; this.balik(2, 0, new Uint8Array(d)); return; }
+    const t = typeof d === "string", b = t ? RELE_T.encode(d) : new Uint8Array(d.slice(0)), n = this.sn++; this.ven.set(n, {dr: t ? 0 : 1, b, t: Date.now(), po: 900, i: 0}); this.balik(t ? 0 : 1, n, b);
   }
-  balik(dr, n, b){
+  /* cesta: 0 = hlavní, 1 = ta druhá, 2 = obě */
+  balik(dr, n, b, cesta){
     const h = new Uint8Array(5+(b ? b.length : 0)); h[0] = dr; new DataView(h.buffer).setUint32(1, n); if(b) h.set(b, 5); const iv = crypto.getRandomValues(new Uint8Array(12));
-    this.radaV = this.radaV.then(async () => { if(!this.klic) return; const c = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, this.klic, h)); this.brana.posli(this.kam, spojBajty(new Uint8Array([2]), RELE_T.encode(this.gid), iv, c)); }).catch(() => {});
+    this.radaV = this.radaV.then(async () => { if(!this.klic) return; const c = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, this.klic, h)), z = spojBajty(new Uint8Array([2]), RELE_T.encode(this.gid), iv, c), jina = RELE.brany.find(q => q !== this.brana && q.zive);
+      const hl = cesta === 1 && jina ? jina : this.brana, dej = q => this.ven4(q).posli(this.kam, z); if(!dej(hl) && jina && hl !== jina) dej(jina); if(cesta === 2 && jina && jina !== hl) dej(jina); }).catch(() => {});
   }
-  prijem(d){ this.radaD = this.radaD.then(async () => {
+  /* hostitel má u pomalého serveru pro každého kamaráda vlastní připojení, ať se o těch pár zpráv nedělí */
+  ven4(q){
+    if(!q.pomaly || !P2P.jeHost) return q; if(!this.vl && q === this.brana){ this.vl = new ReleBrana(q.url); }
+    return this.vl && this.vl.zive ? this.vl : q;
+  }
+  prijem(d, b0){ this.radaD = this.radaD.then(async () => {
     if(this.mrtva || !this.klic) return; let h; try{ h = new Uint8Array(await crypto.subtle.decrypt({name: "AES-GCM", iv: d.subarray(0, 12)}, this.klic, d.subarray(12))); }catch(e){ return; }
-    this.slyset = Date.now(); const dr = h[0], n = new DataView(h.buffer).getUint32(1), b = h.slice(5); if(dr === 5){ this.zavri(true); return; } if(!this.otevreno) this.otevri();
+    this.slyset = Date.now(); if(b0){ b0.vidK = b0.vidK||{}; b0.vidK[this.gid] = this.slyset; if(b0 !== this.brana && (b0 === RELE.brany[0] || !this.brana.zive || this.slyset-((this.brana.vidK||{})[this.gid]||0) > 6000)) this.brana = b0; }
+    if(this.naZivot) this.naZivot(); const dr = h[0], n = new DataView(h.buffer).getUint32(1), b = h.slice(5); if(dr === 5){ this.zavri(true); return; } if(!this.otevreno) this.otevri();
     if(dr === 3){ for(const k of this.ven.keys()) if(k < n) this.ven.delete(k); }
     else if(dr === 2) this.dej(this.stav, b.buffer);
     else if(dr < 2){ this.potvrd = true; if(n >= this.cekam && this.vcas.size < 400) this.vcas.set(n, [dr, b]); while(this.vcas.has(this.cekam)){ const [q, w] = this.vcas.get(this.cekam); this.vcas.delete(this.cekam++); this.dej(this.rozkazy, q ? w.buffer : RELE_C.decode(w)); } }
@@ -53183,10 +53294,11 @@ class ReleLinka {
   otevri(){ this.otevreno = true; if(this.naOtevreni) this.naOtevreni(); this.stav.readyState = this.rozkazy.readyState = "open"; for(const k of [this.stav, this.rozkazy]) if(k.onopen) k.onopen(); }
   tik(ted){
     if(this.mrtva || !this.klic) return; if(ted-this.slyset > 22000){ this.zavri(); return; } this.C++;
-    if(this.potvrd){ this.potvrd = false; this.balik(3, this.cekam); } if(ted-this.ziju > 2500){ this.ziju = ted; this.balik(4, 0); }
-    let n = 0; for(const [k, q] of this.ven) if(ted-q.t > 1100){ q.t = ted; this.balik(q.dr, k, q.b); if(++n > 24) break; }
+    if(this.potvrd){ this.potvrd = false; this.balik(3, this.cekam, null, this.C%3 ? 0 : 2); } if(ted-this.ziju > 2500){ this.ziju = ted; this.balik(4, 0, null, 2); }
+    if(this.vl) this.vl.tik(ted); { const w = this.ven4(this.brana); if(w.fronta && w.fronta.length > 3) return; }
+    let n = 0; for(const [k, q] of this.ven) if(ted-q.t > q.po){ q.t = ted; q.po = Math.min(4000, q.po*1.5); this.balik(q.dr, k, q.b, ++q.i%2); if(++n > 8) break; }
   }
-  zavri(tise){ if(this.mrtva) return; if(!tise && this.klic) this.balik(5, 0); this.mrtva = true; RELE.linky.delete(this.gid); this.pc.connectionState = "closed"; for(const k of [this.stav, this.rozkazy]){ const byl = k.readyState === "open"; k.readyState = "closed"; if(byl && k.onclose) k.onclose(); } }
+  zavri(tise){ if(this.mrtva) return; if(!tise && this.klic) this.balik(5, 0, null, 2); this.mrtva = true; if(this.vl) setTimeout(() => this.vl.zavri(), 700); RELE.linky.delete(this.gid); this.pc.connectionState = "closed"; for(const k of [this.stav, this.rozkazy]){ const byl = k.readyState === "open"; k.readyState = "closed"; if(byl && k.onclose) k.onclose(); } }
 }
 RELE.zpravaJ = (t, gid, o) => spojBajty(new Uint8Array([t]), RELE_T.encode(gid), RELE_T.encode(JSON.stringify(o)));
 RELE.b64 = u => btoa(String.fromCharCode(...u)); RELE.zB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -53214,16 +53326,16 @@ RELE.hostitel = function(kod){
 };
 RELE.uHostitele = async function(b, d){
   const gid = RELE_C.decode(d.subarray(1, 9)), l = this.linky.get(gid), kam = this.KOREN+this.kod+"/"+gid; if(!/^[a-z0-9]{8}$/.test(gid)) return;
-  if(d[0] === 2){ if(l && l.brana === b) l.prijem(d.slice(9)); return; } if(d[0] !== 0 || !this.prijima) return;
+  if(d[0] === 2){ if(l) l.prijem(d.slice(9), b); return; } if(d[0] !== 0 || !this.prijima) return;
   let m; try{ m = JSON.parse(RELE_C.decode(d.subarray(9))); }catch(e){ return; }
-  if(l){ if(l.brana === b && l.verej && !l.otevreno) b.posli(kam, this.zpravaJ(1, gid, {pub: l.verej})); return; }
+  if(l){ if(l.verej && !l.otevreno) b.posli(kam, this.zpravaJ(1, gid, {pub: l.verej})); return; }
   if(m.v !== VERZE){ b.posli(kam, this.zpravaJ(1, gid, {chyba: "VERZE", v: VERZE})); return; }
-  if(P2P.spoje.filter(s => s.stav !== "odpojeno" && s.hid !== m.hid).length >= 7 || this.linky.size > 12){ b.posli(kam, this.zpravaJ(1, gid, {chyba: "PLNO"})); return; }
+  if(P2P.spoje.filter(s => s.stav !== "odpojeno" && !(s.rucni && s.stav === "ceka") && s.hid !== m.hid).length >= 7 || this.linky.size > 12){ b.posli(kam, this.zpravaJ(1, gid, {chyba: "PLNO"})); return; }
   const n = new ReleLinka(b, kam, gid); this.linky.set(gid, n);
   try{ const p = await this.par(); await n.dohodni(p, this.zB64(m.pub)); n.verej = await this.verej(p); }catch(e){ this.linky.delete(gid); return; }
   n.naOtevreni = () => {
     for(const s of P2P.spoje) if(s.hid && s.hid === m.hid && s.stav === "ceka") this.zahod(s);
-    const spoj = {pc: n.pc, kanal: null, kanalStav: null, stav: "ceka", peer: gid, hid: m.hid, slot: P2P.spoje.length+1, rele: true}; P2P.spoje.push(spoj); zapojKanaly(spoj, n.stav); zapojKanaly(spoj, n.rozkazy);
+    const spoj = {pc: n.pc, kanal: null, kanalStav: null, stav: "ceka", peer: gid, hid: m.hid, slot: P2P.spoje.length+1, rele: true}; n.naZivot = () => { spoj.slyseno = Date.now(); }; P2P.spoje.push(spoj); zapojKanaly(spoj, n.stav); zapojKanaly(spoj, n.rozkazy);
   };
   b.posli(kam, this.zpravaJ(1, gid, {pub: n.verej}));
 };
@@ -53236,7 +53348,7 @@ RELE.kamarad = function(kod, hid, hned){
     try{
       const p = await this.par(), pub = await this.verej(p), od = Date.now(); let L = null, vol = 0; if(konec) return;
       const naZpravu = (b, d) => {
-        if(d[0] === 2){ if(L && L.brana === b) L.prijem(d.slice(9)); return; } if(d[0] !== 1 || L || konec) return;
+        if(d[0] === 2){ if(L) L.prijem(d.slice(9), b); return; } if(d[0] !== 1 || L || konec) return;
         let m; try{ m = JSON.parse(RELE_C.decode(d.subarray(9))); }catch(e){ return; }
         if(m.chyba){ konec = true; chyba(new Error(m.chyba === "PLNO" ? "U kamaráda je plno – hraje už s osmi hráči." : "Máte každý jinou verzi hry (ty "+VERZE+", kamarád "+(m.v||"?")+"). Dejte oba Ctrl+F5 a zkuste to znovu.")); return; }
         L = nech = new ReleLinka(b, this.KOREN+kod+"/h", gid); L.naOtevreni = () => { if(konec) return; konec = true; hned(L); hotovo(L); }; this.linky.set(gid, L); L.dohodni(p, this.zB64(m.pub)).catch(() => { L = nech = null; this.linky.delete(gid); });
@@ -53244,7 +53356,7 @@ RELE.kamarad = function(kod, hid, hned){
       this.brany = this.SERVERY.map(u => { const b = new ReleBrana(u); b.odber(this.KOREN+kod+"/"+gid, d => naZpravu(b, d)); return b; });
       this.naTik = ted => {
         if(konec) return; if(ted-od > 30000){ konec = true; chyba(new Error(this.brany.some(b => b.zive) ? "NENASEL" : "NEJDE")); return; } if(L || ted-vol < 1300) return; vol = ted;
-        this.brany.forEach((b, i) => { if(i === 0 || !this.brany[0].zive || ted-od > 5000) b.posli(this.KOREN+kod+"/h", this.zpravaJ(0, gid, {pub, hid, v: VERZE})); });   // druhý server je pomalejší – jen když první mlčí
+        this.brany.forEach((b, i) => { if(i === 0 || !this.brany[0].zive || ted-od > 2500) b.posli(this.KOREN+kod+"/h", this.zpravaJ(0, gid, {pub, hid, v: VERZE})); });   // druhý server je pomalejší – jen když první mlčí
       };
     }catch(e){ chyba(e); }
   });
@@ -53264,7 +53376,7 @@ P2P.pripojKodem = async function(kod){
     const nahradni = () => {
       if(konec || R) return; clearTimeout(casovac); rekni("⏳ Přímá cesta nejde, zkouším náhradní… (ještě chvilku)"); R = RELE.kamarad(kod, hid, L => {
         if(konec) return; konec = true; const s = this.mojeSpojeni; if(s){ for(const k of [s.kanal, s.kanalStav]) if(k) k.onopen = k.onclose = k.onmessage = null; s.stav = "odpojeno"; try{ s.pc.close(); }catch(e){} } MAJAK.zavri();
-        const spoj = {pc: L.pc, kanal: null, kanalStav: null, stav: "ceka", peer: "nun-"+kod, rele: true}; this.mojeSpojeni = spoj; this.jeHost = false; this.zapnuto = true; G.rezim = "multi"; G.kod = kod;
+        const spoj = {pc: L.pc, kanal: null, kanalStav: null, stav: "ceka", peer: "nun-"+kod, rele: true}; this.mojeSpojeni = spoj; this.jeHost = false; this.zapnuto = true; G.rezim = "multi"; G.kod = kod; L.naZivot = () => { SPOLU.slyset = Date.now(); };
         zapojKanaly(spoj, L.stav); zapojKanaly(spoj, L.rozkazy); setTimeout(() => hotovo(true), 0);
       });
       R.slib.catch(e => konecChyba(new Error(e.message === "NENASEL" ? "Hru s kódem "+kod+" jsem nenašel. Zkontroluj písmenka a ať má kamarád otevřené lobby." : (e.message === "NEJDE" ? "Internet mě nikam nepustí. Zkontroluj připojení, nebo jestli něco neblokuje síť (školní wifi, rodičovská kontrola)." : e.message))));
@@ -53277,7 +53389,229 @@ const vypniPredRele = P2P.vypni;
 P2P.vypni = function(){ const r = vypniPredRele.apply(this, arguments); RELE.zavri(); return r; };
 /* hra začala: nové už nebereme a brány, co nikdo nepoužívá, zavřeme */
 const spustHruPredRele = spustHru;
-spustHru = function(){ const r = spustHruPredRele.apply(this, arguments); setTimeout(() => { RELE.prijima = false; RELE.brany = RELE.brany.filter(b => { if([...RELE.linky.values()].some(l => l.brana === b)) return true; b.zavri(); return false; }); if(!RELE.brany.length && RELE.worker){ RELE.worker.terminate(); RELE.worker = null; } }, 1500); return r; };
+spustHru = function(){ const r = spustHruPredRele.apply(this, arguments); setTimeout(() => { if(P2P.jeHost && G.rezim === "multi") return; RELE.prijima = false;   // hostitel poslouchá dál, ať se má kam vrátit, kdo vypadne (p61)
+  if(!RELE.linky.size){ RELE.brany.forEach(b => b.zavri()); RELE.brany = []; } if(!RELE.brany.length && RELE.worker){ RELE.worker.terminate(); RELE.worker = null; } }, 1500); return r; };
+/* ============================================================
+   92) VŽDYCKY SPOLU  (v146)
+   „at na 100 procent funguje a ze se v pohode pripoji … nikdo to nema zasekany"
+
+   1) Kdo vypadne z rozehrané hry, vrátí se do ní SÁM. Hostitel proto po
+      startu nezavírá dveře (dřív je za vteřinu a půl zavřel).
+   2) Krátký výpadek wifi už neznamená, že za kamaráda začne hrát počítač.
+   3) Cizí do rozehrané hry nevlezou, dostanou slušnou odpověď.
+   4) Kdo odejde z lobby, po chvilce zmizí i ze seznamu hráčů.
+   ============================================================ */
+const SPOLU = {
+  klient: false, slyset: 0, vraci: false, konec: false, spojenKdy: 0, TICHO: 9000, DOBA: 180000, worker: null, tepH: 0,
+  /* hodiny ve workeru – prohlížeč je neuspí, ani když je okno schované */
+  hodiny(){
+    if(this.worker) return; const f = () => { try{ this.tik(); }catch(e){} };
+    try{ this.worker = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(1);},500);"], {type: "application/javascript"}))); this.worker.onmessage = f; }catch(e){ this.worker = {i: setInterval(f, 500)}; }
+  },
+  tik(){
+    if(G.rezim !== "multi") return; const ted = Date.now();
+    /* počítač se na chvíli zadrhl (staví se velká mapa): to není výpadek spojení */
+    if(ted-(this.tikK||ted) > 2500){ this.slyset += ted-this.tikK; for(const s of P2P.spoje) if(s.slyseno) s.slyseno += ted-this.tikK; for(const l of RELE.linky.values()) l.slyset += ted-this.tikK; } this.tikK = ted;
+    if(P2P.jeHost){
+      if(ted-this.tepH > 2000){ this.tepH = ted; P2P.posliVsem({typ: "ziju"}); }           // i při pauze ať kamarádi vědí, že tu jsem
+      return;
+    }
+    if(P2P.mojeSpojeni && !this.vraci && ted-this.tepH > 2000){ this.tepH = ted; P2P.posliHostovi({typ: "ziju"}); }      // časovače schovaného okna prohlížeč uspává, worker ne
+    const s = P2P.mojeSpojeni; if(!s || this.vraci || this.konec || G.konec || !this.spojenKdy) return;
+    const otevrene = s.kanal && s.kanal.readyState === "open";
+    if(!otevrene || ted-this.slyset > this.TICHO) this.vratSe();
+  },
+  pruh(t, zle){
+    let d = document.getElementById("spoluPruh"); if(!t){ if(d) d.remove(); return; }
+    if(!d){ d = document.createElement("div"); d.id = "spoluPruh"; d.style.cssText = "position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:640;background:rgba(32,20,8,.94);color:#ffe9b8;border:2px solid #c79a45;border-radius:14px;padding:16px 26px;font:600 17px Georgia,serif;text-align:center;max-width:86vw;box-shadow:0 10px 40px rgba(0,0,0,.6)"; document.body.appendChild(d); }
+    d.innerHTML = t; d.style.borderColor = zle ? "#ff6a5a" : "#c79a45";
+  },
+  async vratSe(){
+    if(this.vraci) return; this.vraci = true; const kod = G.kod, od = Date.now(); let nenasel = 0, duvod = "";
+    while(Date.now()-od < this.DOBA && !this.konec && !G.konec && G.rezim === "multi" && G.kod === kod){
+      this.pruh("🔌 Spojení vypadlo – vracím tě zpátky…<br><span style='font-size:13px;font-weight:400;opacity:.8'>Nic nedělej a nezavírej okno.</span>");
+      try{ await P2P.pripojKodem(kod); this.vraci = false; this.slyset = Date.now(); this.pruh(""); zprava("🔌 Jsi zpátky ve hře!", "dobre"); return; }
+      catch(e){ duvod = String(e && e.message || e); if(/jinou verzi|už běží|vyhodil/i.test(duvod)) break; if(/nenašel/i.test(duvod) && ++nenasel >= 3) break; await new Promise(h => setTimeout(h, 2500)); }
+    }
+    this.vraci = false; if(this.konec || G.konec) { this.pruh(""); return; } this.konec = true;
+    this.pruh((nenasel >= 3 ? "😕 Kamarád, který hru vytvořil, už tu není." : "😕 Spojení se nepovedlo obnovit.<br><span style='font-size:13px;font-weight:400'>"+bezpecnyText(duvod)+"</span>")+"<br><button class='papirBtn zeleny' style='margin-top:12px' onclick='location.reload()'>ZPĚT DO MENU</button>", true);
+  }
+};
+
+/* kamarád zůstává kamarádem, i když je zrovna bez spojení – jinak by mu hra začala běžet na vlastní pěst */
+{ const q = SYNC.jsemKlient; SYNC.jsemKlient = () => q() || (SPOLU.klient && G.rezim === "multi" && !SYNC.jsemHost()); }
+const spustHruPredSpolu = spustHru;
+spustHru = function(){ const r = spustHruPredSpolu.apply(this, arguments); SPOLU.klient = !!(G.bezi && G.rezim === "multi" && !NET.jsemHost && !P2P.jeHost); return r; };
+const otevriLobbyPredSpolu = otevriLobby;
+otevriLobby = function(rezim){ SPOLU.klient = false; SPOLU.konec = false; SPOLU.moje = {}; SPOLU.srv = null; SPOLU.spojenKdy = 0; const r = otevriLobbyPredSpolu.apply(this, arguments); if(rezim === "multi") SPOLU.hodiny(); return r; };
+
+/* spojení s kamarádem se zase chytilo (wifi na vteřinku vypadla) */
+const pripojenPredSpolu = P2P.pripojen;
+P2P.pripojen = function(spoj){
+  const r = pripojenPredSpolu.call(this, spoj); SPOLU.hodiny(); spoj.slyseno = Date.now();
+  if(!this.jeHost){ SPOLU.slyset = SPOLU.spojenKdy = Date.now(); SPOLU.konec = false; SPOLU.srv = null; SPOLU.moje = {}; NET.jsemHost = false; }
+  if(spoj.pc && spoj.pc.addEventListener && !spoj.hlidano){ spoj.hlidano = true;
+    spoj.pc.addEventListener("connectionstatechange", () => { if(spoj.pc.connectionState === "connected") P2P.zpatky(spoj); }); }
+  return r;
+};
+P2P.zpatky = function(spoj){
+  if(!spoj || spoj.stav !== "odpojeno" || !spoj.kanal || spoj.kanal.readyState !== "open" || !(this.spoje.includes(spoj) || this.mojeSpojeni === spoj)) return;
+  if(this.spoje.some(s => s !== spoj && s.hracId && s.hracId === spoj.hracId && s.stav === "spojeno")) return;
+  spoj.stav = "spojeno"; spoj.slyseno = Date.now(); if(spoj.botTimer){ clearTimeout(spoj.botTimer); spoj.botTimer = null; }
+  if(this.jeHost){
+    for(const L of [lobbyHraci, G.hraci||[]]){ const h = L.find(x => x.id === spoj.hracId); if(h && h.bot){ h.bot = false; } }
+    SYNC.klic = 1; if(spoj.jm) zprava("🙂 "+bezpecnyText(spoj.jm)+" je zpátky!", "dobre"); kresliP2P(); if(!G.bezi) kresliLobby();
+  }
+};
+
+const zpravaPredSpolu = P2P.zprava;
+P2P.zprava = function(spoj, data){
+  if(!this.jeHost) SPOLU.slyset = Date.now();
+  else if(spoj && spoj.stav === "odpojeno") this.zpatky(spoj);                             // píše, takže žije
+  if(typeof data === "string"){
+    if(data === '{"typ":"ziju"}'){ if(spoj) spoj.slyseno = Date.now(); return; }
+    if(this.jeHost && G.bezi && data.includes('"join"')){
+      let m = null; try{ m = JSON.parse(data); }catch(e){}
+      if(m && m.typ === "join" && !(m.hrac && G.hraci.some(h => h.id === m.hrac.id))){      // rozehraná hra: jen kdo v ní byl
+        try{ spoj.kanal.send(JSON.stringify({typ: "nejde", proc: "Hra už běží. Počkej na další, nebo ať kamarád udělá novou."})); }catch(e){}
+        setTimeout(() => RELE.zahod(spoj), 800); return;
+      }
+    }
+    if(!this.jeHost && data.startsWith('{"typ":"nejde"')){
+      const m = JSON.parse(data); SPOLU.konec = true; SPOLU.spojenKdy = 0; const h = document.getElementById("joinHlaska"), b = document.getElementById("joinKodOk"); if(h) h.textContent = "❌ "+m.proc; if(b) b.disabled = false; zprava("❌ "+bezpecnyText(m.proc), "zle"); SPOLU.pruh(""); zavri("mLobby");
+      if(G.bezi && !G.konec) SPOLU.pruh("😕 "+bezpecnyText(m.proc)+"<br><button class='papirBtn zeleny' style='margin-top:12px' onclick='location.reload()'>ZPĚT DO MENU</button>", true);
+      setTimeout(() => P2P.vypni(), 50); return;
+    }
+  }
+  return zpravaPredSpolu.call(this, spoj, data);
+};
+
+/* ---------- lobby, které se neseká a nic nepřepíše zpátky ----------
+   1) 41 obrázků map se kreslilo znovu při každé změně kohokoli. Teď jednou.
+   2) Kamarád posílal při každém kliknutí VŠECHNO své nastavení, i zastaralé
+      – barva se mu pak vrátila na starou. Teď pošle jen to, co změnil, a
+      dokud to tvůrce nepotvrdí, drží si to na obrazovce.
+   3) Rozbalený seznam se nezavře, když zrovna něco změní někdo jiný. */
+const kresliMapyPredSpolu = kresliMapy;
+kresliMapy = function(){
+  const m = document.getElementById("mapyMriz");
+  if(m && kresliMapy.hotovo && m.children.length === MAPY.length){ if(kresliMapy.mapa !== G.mapa){ kresliMapy.mapa = G.mapa; [...m.children].forEach((d, i) => d.classList.toggle("on", i === G.mapa)); kresliVelkyNahled(); } return; }
+  const r = kresliMapyPredSpolu.apply(this, arguments); kresliMapy.hotovo = true; kresliMapy.mapa = G.mapa; return r;
+};
+const kresliCivTabulkuPredSpolu = kresliCivTabulku;
+kresliCivTabulku = function(){ if(kresliCivTabulku.hotovo) return; kresliCivTabulku.hotovo = true; return kresliCivTabulkuPredSpolu.apply(this, arguments); };
+SPOLU.zeSite = 0; SPOLU.odlozeno = 0; SPOLU.seznam = null;
+const kresliLobbyPredSpolu = kresliLobby;
+kresliLobby = function(){
+  if(G.rezim === "multi" && (SPOLU.zeSite || SPOLU.seznam) && document.getElementById("hraciSeznam").children.length){ if(!SPOLU.odlozeno) SPOLU.odlozeno = setTimeout(SPOLU.dokresli, 90); return; }
+  clearTimeout(SPOLU.odlozeno); SPOLU.odlozeno = 0; return kresliLobbyPredSpolu.apply(this, arguments);
+};
+SPOLU.dokresli = function(){
+  SPOLU.odlozeno = 0; if(G.bezi) return; const s = SPOLU.seznam;
+  if(s){ if(document.contains(s) && document.activeElement === s && Date.now()-SPOLU.seznamKdy < 20000){ SPOLU.odlozeno = setTimeout(SPOLU.dokresli, 300); return; } SPOLU.seznam = null; }
+  kresliLobby();
+};
+{ const L = document.getElementById("hraciSeznam"), ven = () => { SPOLU.seznam = null; };
+  L.addEventListener("pointerdown", e => { const s = e.target.closest && e.target.closest("select"); if(s && !s.disabled){ SPOLU.seznam = s; SPOLU.seznamKdy = Date.now(); } }, true);
+  L.addEventListener("change", ven, true); L.addEventListener("focusout", ven, true); }
+SPOLU.moje = {};
+const POLE_HRACE = ["civ", "tym", "barva", "ikona"];
+const oznamPredSpolu = NET.oznam;
+NET.oznam = function(){
+  if(G.rezim !== "multi" || this.jsemHost){                       // tvůrce: víc změn těsně po sobě = jedna zpráva
+    if(G.rezim === "multi" && !G.bezi){ const t = Date.now(); if(t-(SPOLU.oznK||0) < 120){ if(!SPOLU.oznT) SPOLU.oznT = setTimeout(() => { SPOLU.oznT = 0; SPOLU.oznK = 0; if(!G.bezi && NET.jsemHost) NET.oznam(); }, 130); return; } SPOLU.oznK = t; }
+    return oznamPredSpolu.apply(this, arguments);
+  }
+  const me = lobbyHraci.find(h => h.id === mojeId), S = SPOLU.srv; if(!me) return; if(!S) return oznamPredSpolu.apply(this, arguments);
+  for(const p of POLE_HRACE){ const c = SPOLU.moje[p], ted = c ? c.v : S[p]; if(me[p] !== ted){ SPOLU.moje[p] = {v: me[p], do: Date.now()+2500}; this.posli({typ: "zmena", id: mojeId, pole: p, hodnota: me[p]}); } }
+};
+const prijmiLobbyPredSpolu = NET.prijmi;
+NET.prijmi = function(m){
+  if(!m || m instanceof ArrayBuffer || G.bezi) return prijmiLobbyPredSpolu.apply(this, arguments);
+  if(m.typ === "stav" && !this.jsemHost && m.hraci){
+    const j = m.hraci.find(h => h.id === mojeId); SPOLU.srv = j ? {civ: j.civ, tym: j.tym, barva: j.barva, ikona: j.ikona} : null;
+    if(j) for(const p in SPOLU.moje){ const c = SPOLU.moje[p]; if(c.v === j[p] || Date.now() > c.do) delete SPOLU.moje[p]; else j[p] = c.v; }
+    if(Object.keys(SPOLU.moje).length){ clearTimeout(SPOLU.srovnej); SPOLU.srovnej = setTimeout(() => { const me = lobbyHraci.find(h => h.id === mojeId); if(me && SPOLU.srv && !G.bezi){ Object.assign(me, SPOLU.srv); SPOLU.moje = {}; kresliLobby(); } }, 2700); }
+  }
+  SPOLU.zeSite++; try{ return prijmiLobbyPredSpolu.apply(this, arguments); } finally{ SPOLU.zeSite--; }
+};
+
+/* plno, ale jsou tu počítače: přednost má kamarád, jeden počítač mu uvolní místo */
+const prijmiPredSpolu = NET.prijmi;
+NET.prijmi = function(m){
+  if(m && m.typ === "join" && P2P.jeHost && !G.bezi && !ULOZ.S && lobbyHraci.length >= 8 && m.hrac && !lobbyHraci.some(h => h.id === m.hrac.id)){
+    const b = lobbyHraci.filter(h => h.bot && String(h.id).startsWith("bot")).pop(); if(b){ lobbyHraci = lobbyHraci.filter(h => h !== b); zprava("🤖 "+bezpecnyText(b.jm)+" uvolnil místo kamarádovi.", "dobre"); }
+  }
+  return prijmiPredSpolu.apply(this, arguments);
+};
+
+/* odešel z lobby: chvíli mu místo držíme, pak ho uvolníme (dřív se z něj stal počítač s jeho jménem) */
+const odpojenPredSpolu = P2P.odpojen;
+P2P.odpojen = function(spoj){
+  if(this.jeHost && !G.bezi && !ULOZ.S && spoj){
+    clearTimeout(spoj.lobbyT); spoj.lobbyT = setTimeout(() => {
+      if(G.bezi || !spoj.hracId || this.spoje.some(s => s.hracId === spoj.hracId && s.stav === "spojeno")) return;
+      const h = lobbyHraci.find(x => x.id === spoj.hracId); if(!h) return; lobbyHraci = lobbyHraci.filter(x => x !== h); zprava("👋 "+bezpecnyText(h.jm)+" odešel z lobby.", "zle"); NET.oznam(); kresliLobby(); kresliP2P();
+    }, 12000);
+    kresliP2P(); return;
+  }
+  return odpojenPredSpolu.call(this, spoj);
+};
+const vypniPredSpolu = P2P.vypni;
+P2P.vypni = function(){
+  if(!SPOLU.vraci) SPOLU.spojenKdy = 0;
+  if(this.jeHost && this.spoje.some(s => s.stav === "spojeno")){       // tvůrce odchází: říct to hned, ať kamarádi nečekají
+    this.posliVsem({typ: "nejde", proc: "Kamarád hru zavřel."}); const S = this.spoje; this.spoje = []; for(const s of S){ clearTimeout(s.botTimer); clearTimeout(s.lobbyT); s.stav = "odpojeno"; if(s.rele) s.zavriPak = 1; }
+    setTimeout(() => { for(const s of S) try{ s.pc.close(); }catch(e){} }, 500);
+  }
+  return vypniPredSpolu.apply(this, arguments); };
+/* obří mapa se staví pár vteřin – ať to všichni vědí a nemyslí si, že se hra zasekla */
+SPOLU.stavim = function(ano){
+  let d = document.getElementById("stavimSvet"); if(!ano){ if(d) d.remove(); return; } if(d) return;
+  d = document.createElement("div"); d.id = "stavimSvet"; d.style.cssText = "position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;background:rgba(24,15,6,.88);color:#ffe9b8;font:700 26px Georgia,serif;text-align:center"; d.innerHTML = "<div>🌍 Stavím svět…<br><span style='font-size:15px;font-weight:400;opacity:.85'>Tahle mapa je obří, chvilku to potrvá.</span></div>"; document.body.appendChild(d);
+  setTimeout(() => { if(!G.bezi) SPOLU.stavim(0); }, 25000);
+};
+const spustHruPredStavbou = spustHru;
+spustHru = function(){ try{ return spustHruPredStavbou.apply(this, arguments); } finally{ if(document.getElementById("stavimSvet")) requestAnimationFrame(() => requestAnimationFrame(() => SPOLU.stavim(0))); } };
+window.addEventListener("DOMContentLoaded", () => {
+  const b = document.getElementById("startHry"), puv = b.onclick;
+  b.onclick = function(e){
+    if(G.rezim === "multi" && !NET.jsemHost || !(G.velikost >= 3 || jeSvetovaMapa())) return puv.call(b, e);
+    SPOLU.stavim(1); if(G.rezim === "multi") NET.posli({typ: "stavim"}); setTimeout(() => { puv.call(b, e); if(!G.bezi){ SPOLU.stavim(0); if(G.rezim === "multi") NET.posli({typ: "stavim", ne: 1}); } }, 160);
+  };
+});
+const prijmiPredStavbou = NET.prijmi;
+NET.prijmi = function(m){ if(m && m.typ === "stavim"){ if(!NET.jsemHost && !G.bezi) SPOLU.stavim(!m.ne); return; } return prijmiPredStavbou.apply(this, arguments); };
+
+/* kdo padl, toho pošle nejbližší obrázek světa (p8) */
+const odeberPredSpolu = odeber;
+odeber = function(e){ if(e && e.id && e.druh !== "zdroj" && G.rezim === "multi" && SYNC.jsemHost()) SYNC.mrtvi.push([e.id, 3]); return odeberPredSpolu.apply(this, arguments); };
+
+/* poslední obrázek světa po konci hry. Volalo se to odjakživa (p5: vyhra,
+   prohra), ale nikdy to nikdo nenapsal – kamarádům hra jen zamrzla, bez
+   VICTORY/LOST a bez filmu. Posílá se až po dokončení rány, ať v něm padlý
+   král opravdu chybí. */
+SYNC.posliHned = function(){
+  if(!SYNC.jsemHost()) return;
+  const posli = () => { if(!G.bezi || G.rezim !== "multi") return; try{ SYNC.klic = 1; NET.posliBin(SYNC.zabalSnimek(), true); }catch(e){ console.error(e); } };
+  setTimeout(posli, 30); setTimeout(posli, 900);
+};
+/* vyhozený z lobby se to hned dozví (dřív koukal na seznam, kde už nebyl) */
+const prijmiVyhozenPredSpolu = NET.prijmi;
+NET.prijmi = function(m){
+  if(m && m.typ === "stav" && !NET.jsemHost && !G.bezi && m.hraci && SPOLU.srv && !m.hraci.some(h => h.id === mojeId)){
+    SPOLU.konec = true; SPOLU.srv = null; SPOLU.spojenKdy = 0; lobbyHraci = []; zavri("mLobby"); zprava("👋 Tvůrce hry tě odebral z lobby. Můžeš se zkusit připojit znovu.", "zle");
+    const h = document.getElementById("joinHlaska"), b = document.getElementById("joinKodOk"); if(h) h.textContent = ""; if(b) b.disabled = false; setTimeout(() => { P2P.vypni(); NET.zavri(); G.rezim = "single"; }, 50); return;
+  }
+  return prijmiVyhozenPredSpolu.apply(this, arguments);
+};
+
+/* po síti chodí čísla věcí jako 16 bitů: v hodně dlouhé hře se proto po 65 tisících berou volná čísla znovu */
+const novaEntPredSpolu = novaEnt;
+novaEnt = function(){
+  if(G.nextId > 65000){ const m = novaEnt.obs = novaEnt.obs && novaEnt.kdy === Math.floor(G.cas/5) ? novaEnt.obs : new Set(G.ents.map(o => o.id)); novaEnt.kdy = Math.floor(G.cas/5); let i = novaEnt.dal||1; while(m.has(i)) i = i%65000+1; m.add(i); novaEnt.dal = i%65000+1; G.nextId = i; const r = novaEntPredSpolu.apply(this, arguments); G.nextId = 65001; return r; }
+  return novaEntPredSpolu.apply(this, arguments);
+};
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -54466,6 +54800,9 @@ VERZE = "v143";
 VERZE = "v144";
 /* v145 – nové meče, luky a šípy podle obrázků, skutečnější boj a let šípů (p59, p44, p47). */
 VERZE = "v145";
+/* v146 – průzkumník zkoumá náhodně a celou mapu (p20), rychlejší král, mnich neočarovává,
+   kdo vypadne ze hry s kamarády, vrátí se sám (p61). */
+VERZE = "v146";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
@@ -54506,10 +54843,12 @@ function budovaBlokujeCestu(x, y){
 }
 function cestaVolnaBudov(x1, y1, x2, y2, e){
   if(!cestaPoZemi(x1, y1, x2, y2, e)) return false;
-  const d = Math.hypot(x2-x1, y2-y1), kroku = Math.max(1, Math.ceil(d/(CESTM.krok/2)));
+  const d = Math.hypot(x2-x1, y2-y1), kroku = Math.max(1, Math.ceil(d/(CESTM.krok/2))), bx = d ? (y2-y1)/d*5 : 0, by = d ? (x1-x2)/d*5 : 0;
   for(let i = 0; i <= kroku; i++){
     const t = i/kroku;
     if(budovaBlokujeCestu(x1+(x2-x1)*t, y1+(y2-y1)*t)) return false;
+    if(t*d > 14 && TEREN.pripraven && !(TEREN.smiTam(e, x1+(x2-x1)*t+bx, y1+(y2-y1)*t+by) && TEREN.smiTam(e, x1+(x2-x1)*t-bx, y1+(y2-y1)*t-by))) return false;   // v146: ani přes růžek vody – cestaPoZemi měří jen po 40 px
+
   }
   return true;
 }
