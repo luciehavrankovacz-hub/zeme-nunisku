@@ -37715,6 +37715,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🧱 Vesničané a hradby</b> – staví zeď zevnitř a nezůstanou za ní; když je potřeba, přelezou ji. Nepřítel to neumí!<br>
     • <b>💾 Ulož si film z bitvy</b> – jedním tlačítkem z něj bude video i s hudbou a můžeš ho poslat kamarádům<br>
     • <b>🏅 Hrdina bitvy</b> – film ukáže, kdo porazil nejvíc nepřátel a kolik jich bylo<br>
     • <b>👑 Pád krále</b> – koruna se mu odkutálí a vojáci vítěze začnou slavit<br>
@@ -43279,7 +43280,7 @@ function rozestupOdBudov(){
           if(!b || b.mrtvy) continue;
           // otevřenou bránou se projde – ale jen tomu, komu patří, a spojencům
           if(BUD[b.kind].plocha) continue;            // po poli se chodí
-          if(b.otevrena && !jeNepritel(a.side, b.side)) continue;
+          if((b.otevrena || a.leze > G.cas) && !jeNepritel(a.side, b.side)) continue;   // a.leze = vesničan přelézá vlastní zeď (p57)
           const dx = a.x - b.x, dy = (a.y - b.y) * 1.5;
           const d = Math.hypot(dx, dy);
           /* hradba (BUD[].zed, BEZ brány): kusy zdi jsou od sebe 30–60 px
@@ -52787,6 +52788,86 @@ pripravKonecovyPanel = function(v){
 #ulozeno video{width:100%;max-height:52vh;background:#000;border-radius:8px}#ulozeno p{margin:10px 0 12px;font-size:15px}#ulozeno .r{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}`; document.head.appendChild(st); }
 
 /* ============================================================
+   88) VESNIČANÉ A HRADBY (v141)
+   „vesnicani kdyz staveji hradby tak se tam vetsinou bugnou a nejdou se
+   dostat zpet". Naměřeno: po obestavění vesnice zůstalo všech 5 vesničanů
+   z 5 venku a „Opevnit základnu" se vůbec nedostavělo.
+   a) u zdi se staví ZEVNITŘ (na straně k domovu) a ne uvnitř vedlejšího kusu,
+   b) kdo na základ nedosáhne o kousek, staví z místa, kde stojí,
+   c) kdo přesto uvízne, vlastní (nebo spojeneckou) zeď přeleze. Umí to jen
+      vesničané; cizí zeď zastaví každého jako dřív.
+   ============================================================ */
+const HRADBY = {uvizl: .9, leze: 1.5, nejdyl: 7, dosah: 62};
+function jeZedNeboVez(b){ return !!(b && BUD[b.kind] && (BUD[b.kind].zed || b.kind === "vez")); }
+function domovStrany(e){
+  let nej = null, nd = 1e18;
+  for(const b of G.budovy){ if(b.mrtvy || b.side !== e.side || jeZedNeboVez(b)) continue; const d = dist2(b.x, b.y, e.x, e.y)-(b.kind === "radnice" || b.kind === "hrad" ? 1e6 : 0); if(d < nd){ nd = d; nej = b; } }
+  return nej;
+}
+/* Jak hluboko je bod uvnitř cizího obrysu budovy (0 = venku); stejná míra jako odstrkávání v p23. */
+function vBudove(e, x, y, krom){
+  let v = 0;
+  for(const b of G.budovy){
+    if(b === krom || b.mrtvy || BUD[b.kind].plocha) continue; const dx = Math.abs(b.x-x), dy = Math.abs(b.y-y)*1.5; if(dx > 90 || dy > 90) continue;
+    const m = e.r+b.r*(BUD[b.kind].zed && !BUD[b.kind].brana ? 1.05 : .8), d = Math.hypot(dx, dy); if(d < m) v = Math.max(v, 1-d/m);
+  }
+  return v;
+}
+const slotBodPredHradbou = slotBod;
+slotBod = function(e, cil, odstup){
+  if(!cil || cil.druh !== "budova" || e.stav !== "stav" || !jeZedNeboVez(cil)) return slotBodPredHradbou(e, cil, odstup);
+  const D = domovStrany(cil); if(!D) return slotBodPredHradbou(e, cil, odstup);
+  const h = Math.atan2(D.y-cil.y, D.x-cil.x); let nej = null, ns = -1e9;
+  for(let i = 0; i < 20; i++){
+    const a = i/20*Math.PI*2, x = klam(cil.x+Math.cos(a)*odstup, 20, SVET_W-20), y = klam(cil.y+Math.sin(a)*odstup*.72, 20, SVET_H-20);
+    let s = Math.cos(a-h)*1.5-vBudove(e, x, y, cil)*4-dist2(e.x, e.y, x, y)*.0008;
+    if(TEREN.pripraven && !TEREN.smiTam(e, x, y)) s -= 20;
+    for(const j of G.jednotky) if(j !== e && !j.mrtvy && j.cilE === cil && j.slotB && j.slotBId === cil.id && dist2(j.slotB.x, j.slotB.y, x, y) < e.r*1.8) s -= .9;
+    if(s > ns){ ns = s; nej = {x, y}; }
+  }
+  return nej;
+};
+
+/* kdo leze, pro toho žádná budova v cestě nestojí (cizí ho dál odstrčí, viz p23) */
+const cestaVolnaPredLezenim = cestaVolnaBudov;
+cestaVolnaBudov = function(x1, y1, x2, y2, e){ return e && e.leze > G.cas ? cestaPoZemi(x1, y1, x2, y2, e) : cestaVolnaPredLezenim(x1, y1, x2, y2, e); };
+const projdePredLezenim = TEREN.projde;
+TEREN.projde = function(e, i){ return e && e.leze > G.cas ? this.smiTam(e, (i%this.sl+.5)*this.krok, ((i/this.sl|0)+.5)*this.krok) : projdePredLezenim.call(this, e, i); };
+
+function hlidejUvizlehoVesnicana(e, dt){
+  if(e.leze > G.cas){
+    /* dokud je na zdi, leze dál – jinak by ho to odstrčilo zpátky */
+    if(e.leze < G.cas+.25 && G.cas-e.lezeOd < HRADBY.nejdyl && vBudove(e, e.x, e.y, null) > 0) e.leze = G.cas+.25;
+    if(!(e.leze > G.cas+dt)){ e.cesta = null; e.volT = 0; } return;
+  }
+  if(!e.chodi || e.naPalube){ e.uvT = e.uvD = 0; e.uvX = e.uvA = e.x; e.uvY = e.uvB = e.y; return; }
+  if(!(dist2(e.x, e.y, e.uvX, e.uvY) < 24)){ e.uvX = e.x; e.uvY = e.y; e.uvT = 0; } else e.uvT += dt;
+  if(!(dist2(e.x, e.y, e.uvA, e.uvB) < 75)){ e.uvA = e.x; e.uvB = e.y; e.uvD = 0; } else e.uvD += dt;   // klouže se sem a tam podél zdi
+  if(e.uvT < HRADBY.uvizl && e.uvD < 3.2) return;
+  e.uvT = e.uvD = 0; const c = e.cilE;
+  if(e.stav === "stav" && c && dist(e, c) < e.r+c.r+HRADBY.dosah){ e.slotB = {x: e.x, y: e.y}; e.slotBId = c.id; return; }
+  const zed = nejbliz(G.budovy, e.x, e.y, b => !b.mrtvy && !jeNepritel(e.side, b.side) && !BUD[b.kind].plocha && dist(e, b) < e.r+b.r*1.1+16, 140);
+  if(zed){ e.leze = G.cas+HRADBY.leze; e.lezeOd = G.cas; e._branaCil = null; e.cesta = null; e.volT = 0; e.zasek = 0; }
+}
+const updJednotkuPredHradbou = updJednotku;
+updJednotku = function(e, dt){
+  const r = updJednotkuPredHradbou(e, dt);
+  if(e.kind === "vesnican" && !e.mrtvy) hlidejUvizlehoVesnicana(e, dt);
+  return r;
+};
+
+/* ve 3D je vidět, jak přes zeď leze – pozná se jen z polohy, takže i u kamaráda po síti */
+const panacekPredLezenim = R3.panacek;
+R3.panacek = function(e, dt, jem){
+  if(e.kind === "vesnican" && !e.naPalube && !FILM.hraje){
+    if(!(this.zdiCas > this.cas-1 && this.zdiCas <= this.cas)){ this.zdiCas = this.cas; this.zdiL = G.budovy.filter(b => b.hotova && !b.mrtvy && BUD[b.kind].zed && !BUD[b.kind].brana); }
+    let c = 0; for(const b of this.zdiL){ const dx = Math.abs(b.x-e.x); if(dx > 32) continue; const dy = Math.abs(b.y-e.y)*1.5; if(dy > 32) continue; const k = 1-Math.hypot(dx, dy)/32; if(k > c && !b.mrtvy) c = k; }
+    c = Math.min(1, c*2.2)*50; e.vysL = (e.vysL||0)+(c-(e.vysL||0))*Math.min(1, dt*9); if(e.vysL > .4) e.zved = e.vysL; else if(e.zved){ e.zved = 0; e.vysL = 0; }
+  }
+  return panacekPredLezenim.call(this, e, dt, jem);
+};
+
+/* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
 
    H.zabil/H.zboril/H.ztracenoJednotek/H.ztracenoBudov se počítaly jen
@@ -53959,6 +54040,9 @@ VERZE = "v139";
 /* v140 – film (p52, p56): Hrdina bitvy, králi se odkutálí koruna a vojáci slaví,
    tlačítko 💾 ULOŽIT FILM (video se zvukem). Hudba: vltava-4 a vltava-5. */
 VERZE = "v140";
+/* v141 – VESNIČANÉ A HRADBY (p57): staví zdi zevnitř, a kdo uvízne, vlastní
+   zeď přeleze. Dřív zůstávali venku a „Opevnit základnu" se nedostavělo. */
+VERZE = "v141";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
