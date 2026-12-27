@@ -37719,6 +37719,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🎵 Opravdová středověká hudba</b> – loutna a flétna při stavění, v boji se sama přepne na bojovou a na konci zazní vítězství nebo prohra. Tlačítkem 🎵 nahoře ji ztišíš, přeskočíš nebo vypneš<br>
     • <b>🪟 Okénko dole se už neplete</b> – tomu, kdo hru vytvořil, do něj skákaly věci kamarádů a rušily mu rozestavěnou budovu. Opraveno! A všechna tlačítka se vejdou, žádné není uříznuté<br>
     • <b>👆👆 Dvojklik vybere všechny stejné</b> – klikni dvakrát na panáčka nebo budovu a vyberou se všichni stejní, které právě vidíš<br>
     • <b>🏭 Výcvik ve všech budovách naráz</b> – vyber víc kasáren a jeden klik vycvičí vojáka v každých. Se <b>Shiftem</b> (na Xboxu a telefonu tlačítko „Po dvou“) dvakrát tolik<br>
@@ -47039,10 +47040,10 @@ function wizKresli(){
     bz.onclick = () => { G.zvukZap = !G.zvukZap; zvukPredVypinacem("klik"); kresli(); };
     bh.onclick = () => {
       G.hudbaZap = !G.hudbaZap; zvuk("klik"); kresli();
-      if(G.hudbaZap) HUDBA.start(); else HUDBA.stop();
+      KAPELA.prepni(G.hudbaZap);
     };
     const rS = document.getElementById("wizSkladbaRada");
-    [["stara","🎺 Stará (vážná, pochodová)"], ["nova","😢 Nová (smutná, s veršem)"],
+    [["stredovek","🏰 Středověká (opravdová)"], ["stara","🎺 Stará (vážná, pochodová)"], ["nova","😢 Nová (smutná, s veršem)"],
      ["rock","🎸 Rocková (s pokřikem)"]].forEach(([k,jm])=>{
       const b = document.createElement("button");
       b.className = "obtBtn" + (G.hudbaVyber===k ? " on" : "");
@@ -54638,6 +54639,119 @@ ZV = {
 };
 /* zvuk smí prohlížeč spustit až po prvním kliknutí – nahrávky se připraví hned při něm */
 for(const u of ["pointerdown", "keydown", "touchend", "click"]) window.addEventListener(u, () => { const a = ac(); if(a && a.state === "suspended" && a.resume) try{ a.resume(); }catch(e){} ZV.nacti(); }, {capture: true, passive: true});
+/* ============================================================
+   102) OPRAVDOVÁ HUDBA  (v157)
+   „pridej tam nejakou hudbu bez zpevaka jako v realnem age of empires"
+   Nahrávky (CC0, OpenGameArt.org): RandomMind – středověká sada,
+   cynicmusic / Ferk – Cynic Battle Loop. Soubory hudba-*.mp3 leží vedle hry
+   a stahuje se vždycky jen ta skladba, která má zrovna hrát.
+     klid  – loutna, flétna… v menu a při stavění, skladby se střídají
+     boj   – když se někdo bije s tvými lidmi (každý hráč to má podle sebe)
+     vyhra / prohra – jednou na konci
+   Film z bitvy má svoji Vltavu: volá HUDBA.stop() a pak zase start().
+   ============================================================ */
+const KAPELA = {
+  KDE: location.protocol === "file:" ? "https://luciehavrankovacz-hub.github.io/zeme-nunisku/" : "",
+  SKLADBY: {klid: ["klid-2","klid-1","klid-4","klid-3","klid-6","klid-5","klid-7"], boj: ["boj-1","boj-2"], vyhra: ["vyhra"], prohra: ["prohra"]},
+  JMENA: {"klid-1": "Píseň barda", "klid-2": "Na výpravě", "klid-3": "Hospoda U staré věže", "klid-4": "Královská hostina", "klid-5": "Čas sklizně", "klid-6": "Tanec minstrelů", "klid-7": "Veselice", "boj-1": "Středověká bitva", "boj-2": "Velká bitva", vyhra: "Vítězství!", prohra: "Prohra"},
+  SILY: [["🔈 Potichu", .3], ["🔉 Středně", .6], ["🔊 Nahlas", 1]],
+  A: null, ted: 0, druh: "", jm: "", sila: 1, rada: [], cas: null, chyb: 0, znovu: 0, dalsiKdy: 0, zasahy: [], hp: new Map(), bojDo: 0, bojOd: 0, krat: 0, plynule: true,
+  pripravPlayery(){
+    if(this.A) return; this.A = [0, 1].map(i => {
+      const a = new Audio(); a.preload = "auto"; a.cil = 0;
+      a.addEventListener("ended", () => { if(this.A[this.ted] === a && a.skladba) this.dohrala(); });
+      a.addEventListener("error", () => { if(this.A[this.ted] === a && a.skladba){ this.chyb++; a.skladba = ""; this.dalsiKdy = performance.now()+(this.chyb > 2 ? 60000 : 1500); } });
+      return a;
+    });
+    /* iPhone nedovolí stránce měnit hlasitost – tam se skladby jen vymění bez přelévání */
+    try{ this.A[0].volume = .5; this.plynule = Math.abs(this.A[0].volume-.5) < .01; }catch(e){ this.plynule = false; }
+  },
+  /* telefon pustí jen přehrávač, na který hráč „klepl" – oba se proto odemknou při prvním klepnutí */
+  odemkni(){
+    this.pripravPlayery(); for(const a of this.A) if(!a.odemceno){
+      if(a.skladba){ a.odemceno = 1; continue; }
+      a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; const p = a.play(); if(p) p.then(() => { a.odemceno = 1; }).catch(() => {}); else a.odemceno = 1;
+    }
+  },
+  dalsi(druh){
+    if(!this.rada[druh] || !this.rada[druh].length){
+      const R = this.SKLADBY[druh].slice(); if(this.rada[druh]) for(let i = R.length-1; i > 0; i--){ const j = Math.random()*(i+1)|0; [R[i], R[j]] = [R[j], R[i]]; }
+      if(R.length > 1 && R[0] === this.jm) R.push(R.shift()); this.rada[druh] = R;
+    } return this.rada[druh].shift();
+  },
+  zahraj(druh){
+    this.pripravPlayery(); const stary = this.A[this.ted]; this.ted = 1-this.ted; const a = this.A[this.ted], jm = this.dalsi(druh);
+    stary.cil = 0; stary.skladba = ""; if(!this.plynule) stary.pause();
+    this.druh = druh; this.jm = jm; this.dalsiKdy = 0; this.krat++; a.skladba = jm; a.cil = 1; a.od = performance.now(); if(this.plynule) a.volume = 0;
+    a.src = this.KDE+"hudba-"+jm+".mp3"; this.pust(a); this.ukaz();
+  },
+  pust(a){ const p = a.play(); if(p) p.then(() => { this.chyb = 0; if(!HUDBA.hraje || this.A[this.ted] !== a || document.hidden) a.pause(); }).catch(() => {}); },
+  dohrala(){ const j = this.druh; this.A[this.ted].skladba = ""; if(j !== "boj" && j !== "klid") this.druh = "klid"; this.dalsiKdy = performance.now()+(j === "boj" ? 0 : 1500); },
+  /* ---- bije se někdo? stačí sledovat, komu ubývá životů ---- */
+  bitva(ted){
+    if(!G.bezi || G.konec || FILM.hraje || !MY()){ this.zasahy.length = 0; this.hp.clear(); this.bojDo = 0; return false; }
+    if(!G.pauza){
+      const N = new Map(); for(const S of [G.jednotky, G.budovy]) for(const e of S){
+        if(e.mrtvy || !(e.hp > 0)) continue; const muj = jeMuj(e.side); if(!muj && (e.mlhaSkryt || !jeNepritel(G.ja, e.side))) continue;
+        N.set(e.id, e.hp); const p = this.hp.get(e.id); if(p !== undefined && e.hp < p-.4) this.zasahy.push(ted);
+      } this.hp = N;
+    }
+    while(this.zasahy.length && ted-this.zasahy[0] > 5000) this.zasahy.shift();
+    if(this.zasahy.length >= 3){ if(ted > this.bojDo) this.bojOd = ted; this.bojDo = Math.max(this.bojOd+25000, ted+14000); }
+    return ted < this.bojDo;
+  },
+  tik(){
+    if(!HUDBA.hraje || document.hidden) return; const ted = performance.now(), a = this.A[this.ted];
+    if(ted-this.znovu > 900){ this.znovu = ted; this.boj = this.bitva(ted); }
+    const konecna = (this.druh === "vyhra" || this.druh === "prohra") && a.skladba;
+    if(!konecna){ const chce = this.boj ? "boj" : "klid"; if(chce !== this.druh && this.chyb < 3) this.zahraj(chce); else if(!a.skladba && ted >= this.dalsiKdy) this.zahraj(chce); }
+    const b = this.A[this.ted]; if(b.skladba && b.paused && !b.ended && ted-(b.od||0) > 1500){ b.od = ted; this.pust(b); }     // prohlížeč ji zastavil → zkusit znovu
+    if(this.plynule) for(const p of this.A){ const c = p.cil*this.sila, v = p.volume, k = this.druh === "klid" ? .05 : .1; if(Math.abs(v-c) > .001) p.volume = v < c ? Math.min(c, v+k*this.sila) : Math.max(c, v-k); if(!p.cil && p.volume < .005 && !p.paused){ p.pause(); p.volume = 0; } }
+  },
+  jed(){ this.pripravPlayery(); HUDBA.hraje = true; if(!this.cas) this.cas = setInterval(() => this.tik(), 100); const a = this.A[this.ted]; if(a.skladba) this.pust(a); else this.zahraj("klid"); },
+  ticho(){ clearInterval(this.cas); this.cas = null; if(this.A) for(const a of this.A){ a.pause(); if(a !== this.A[this.ted]) a.skladba = ""; } this.ukaz(); },
+  konecna(druh){ if(HUDBA.hraje && G.hudbaVyber === "stredovek" && !FILM.hraje) this.zahraj(druh); },
+  /* ---- nastavení si pamatuje prohlížeč (každý hráč má svoje) ---- */
+  uloz(){ try{ localStorage.setItem("nunisci_hudba", JSON.stringify({zap: G.hudbaZap ? 1 : 0, vyber: G.hudbaVyber, sila: this.sila})); }catch(e){} },
+  nacti(){
+    G.hudbaZap = true; G.hudbaVyber = "stredovek"; this.sila = .6;
+    try{ const s = JSON.parse(localStorage.getItem("nunisci_hudba")||"null"); if(s){ G.hudbaZap = !!s.zap; if(s.vyber === "stredovek" || HUDBA.skladby[s.vyber]) G.hudbaVyber = s.vyber; if(s.sila > 0 && s.sila <= 1) this.sila = s.sila; } }catch(e){}
+    if(G.hudbaVyber !== "stredovek") HUDBA.vyber = G.hudbaVyber;
+  },
+  prepni(ano){ G.hudbaZap = !!ano; if(ano) HUDBA.start(); else HUDBA.stop(); this.uloz(); this.ukaz(); },
+  /* ---- okénko 🎵 ---- */
+  otevri(){ let d = document.getElementById("hudbaOkno"); if(d){ d.remove(); return; } d = document.createElement("div"); d.id = "hudbaOkno"; d.className = "papir"; document.body.appendChild(d); this.ukaz(); },
+  ukaz(){
+    for(const b of document.querySelectorAll(".hudbaTl")){ const t = G.hudbaZap ? "🎵" : "🔇"; if(b.firstChild.textContent !== t) b.firstChild.textContent = t; }
+    const d = document.getElementById("hudbaOkno"); if(!d) return; const st = G.hudbaVyber === "stredovek"; d.innerHTML = "";
+    const h = document.createElement("div"); h.className = "hudbaNad"; h.textContent = G.hudbaZap ? (st ? "🎵 "+(this.JMENA[this.jm]||"Hudba") : "🎵 Hudba hraje") : "🔇 Hudba je vypnutá"; d.appendChild(h);
+    const tl = (text, on, f) => { const b = document.createElement("button"); b.className = "obtBtn"+(on ? " on" : ""); b.textContent = text; b.onclick = e => { e.stopPropagation(); zvuk("klik"); f(); }; return b; };
+    const rada = (...B) => { const r = document.createElement("div"); r.className = "hudbaRada"; r.append(...B); d.appendChild(r); };
+    rada(tl(G.hudbaZap ? "⏸ Vypnout" : "▶ Zapnout", false, () => this.prepni(!G.hudbaZap)), ...(G.hudbaZap && st ? [tl("⏭ Další", false, () => { this.zahraj(this.druh === "boj" ? "boj" : "klid"); })] : []), tl("✖ Zavřít", false, () => this.otevri()));
+    if(G.hudbaZap && st && this.plynule) rada(...this.SILY.map(([t, v]) => tl(t, Math.abs(this.sila-v) < .01, () => { this.sila = v; this.uloz(); this.ukaz(); })));
+  },
+  tlacitka(){
+    const st = document.createElement("style"); st.textContent = "#hudbaMenu{position:absolute;right:18px;bottom:16px;z-index:6;font-size:15px;padding:9px 14px;cursor:pointer}#hudbaOkno{position:fixed;right:14px;top:58px;z-index:9000;width:auto;max-width:94vw;padding:12px 14px;box-sizing:border-box}#hudbaOkno.dole{top:auto;bottom:66px}.hudbaNad{font-weight:bold;font-size:16px;margin-bottom:8px;text-align:center}.hudbaRada{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:7px}@media(max-width:700px){#hudbaMenu{top:112px;right:18px;bottom:auto}#hudbaOkno.dole{top:168px;bottom:auto}}";
+    document.head.appendChild(st);
+    const nove = (id, text) => { const b = document.createElement("button"); b.id = id; b.className = "hbtn hudbaTl"; b.title = "Hudba"; b.append(document.createElement("span"), text); b.onclick = e => { e.stopPropagation(); zvuk("klik"); this.otevri(); const d = document.getElementById("hudbaOkno"); if(d) d.classList.toggle("dole", id === "hudbaMenu"); }; return b; };
+    const c = document.getElementById("b_chat"), m = document.getElementById("menu"); if(c) c.after(nove("b_hudba", "")); if(m) m.appendChild(nove("hudbaMenu", " Hudba")); this.ukaz();
+  }
+};
+{
+  const startPredKapelou = HUDBA.start, stopPredKapelou = HUDBA.stop, zvolPredKapelou = HUDBA.zvolSkladbu;
+  HUDBA.start = function(){ if(G.hudbaVyber === "stredovek"){ if(!this.hraje) KAPELA.jed(); } else startPredKapelou.call(this); };
+  HUDBA.stop = function(){ stopPredKapelou.call(this); KAPELA.ticho(); };
+  HUDBA.zvolSkladbu = function(k){ if(k !== "stredovek") zvolPredKapelou.call(this, k); else{ const hralo = this.hraje; this.stop(); if(hralo) this.start(); } KAPELA.uloz(); KAPELA.ukaz(); };
+  const vyhraPredKapelou = vyhra, prohraPredKapelou = prohra, divakPredKapelou = konecProDivaka;
+  vyhra = function(){ const r = vyhraPredKapelou.apply(this, arguments); KAPELA.konecna("vyhra"); return r; };
+  prohra = function(){ const r = prohraPredKapelou.apply(this, arguments); KAPELA.konecna("prohra"); return r; };
+  konecProDivaka = function(tym){ const r = divakPredKapelou.apply(this, arguments); if(MY() && MY().tym === tym) KAPELA.konecna("vyhra"); return r; };
+}
+KAPELA.nacti(); KAPELA.tlacitka();
+/* prohlížeč pustí hudbu až po prvním kliknutí */
+for(const u of ["pointerup", "keydown", "touchend", "click"]) window.addEventListener(u, () => { if(!G.hudbaZap || FILM.hraje) return; if(G.hudbaVyber === "stredovek") KAPELA.odemkni(); if(!HUDBA.hraje) HUDBA.start(); }, {passive: true});
+/* schovaná stránka (telefon v kapse) nehraje */
+document.addEventListener("visibilitychange", () => { if(!KAPELA.A || !HUDBA.hraje || G.hudbaVyber !== "stredovek") return; const a = KAPELA.A[KAPELA.ted]; if(document.hidden) for(const q of KAPELA.A) q.pause(); else if(a.skladba) KAPELA.pust(a); });
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -55833,7 +55947,8 @@ VERZE = "v145";
 /* v150 – kdo padne, dívá se dál (p66); bronzová a zlatá zbroj (p44) */
 /* v152 – jména, povyšování, pokřik a smajlíci odložené na jindy (na-jindy/p65-slava.html) */
 /* v153 – film přísně podle času (p52), hlídání armády (p67), kopí podle obrázku (p59, p44) */
-VERZE = "v156";
+/* v157 – OPRAVDOVÁ HUDBA (p71): hudba-*.mp3 vedle hry (CC0, OpenGameArt), klid / boj / výhra / prohra. */
+VERZE = "v157";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
