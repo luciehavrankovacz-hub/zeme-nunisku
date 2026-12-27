@@ -34552,13 +34552,13 @@ const NAZEV = {jidlo:"jídlo", drevo:"dřevo", zelezo:"železo", zlato:"zlato"};
 const BARVY = [
   {jm:"Modrá",     h:"#3b7ddd", t:"#1f4b91"},
   {jm:"Červená",   h:"#d63b2a", t:"#8d2116"},
-  {jm:"Zelená",    h:"#4aa83f", t:"#2b6a24"},
+  {jm:"Purpurová", h:"#ff1fc7", t:"#a30a7e"},
   {jm:"Žlutá",     h:"#e8c02a", t:"#a2830f"},
   {jm:"Tyrkysová", h:"#2fb3b3", t:"#166f6f"},
   {jm:"Fialová",   h:"#9450d0", t:"#5d2b8a"},
   {jm:"Šedá",      h:"#9aa3ad", t:"#5e666f"},
   {jm:"Oranžová",  h:"#ef8b24", t:"#a3550a"},
-  {jm:"Růžová",    h:"#ef78b4", t:"#a83b72"},
+  {jm:"Světle růžová", h:"#ffb9d6", t:"#c0708f"},
   {jm:"Černá",     h:"#4a4a55", t:"#22222a"}
 ];
 
@@ -37734,6 +37734,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🎨 Purpurová místo zelené</b> – zelená se na trávě ztrácela, a tak ji nahradila svítivá purpurová. Všechny tečky na mapce mají okraj a jsou líp vidět<br>
     • <b>⚔️ Hlídání armády</b> – když se tvoje vojsko bije tam, kam se nedíváš, hra tě zavolá a klikem tě tam vezme. Uvidíš i kolik vojáků padlo<br>
     • <b>🏳️ Armáda se zachrání</b> – když na ni zapomeneš a nepřátel je moc, stáhne se sama domů, místo aby celá padla<br>
     • <b>🎬 Film popořadě</b> – všechno jde tak, jak se to v bitvě stalo. Mezi bitvami uvidíš, jak zatím rostlo město<br>
@@ -45818,16 +45819,15 @@ kresliMinimapu = function(){
   if(zdr) MMX.drawImage(zdr, 0, 0);
 
   const vidim = e => (typeof MLHA === "undefined" || !MLHA.zap || !MLHA.viditelna) ? true : MLHA.viditelna(e);
-  for(const b of G.budovy){
-    if(b.mrtvy || !vidim(b)) continue;
-    MMX.fillStyle = barvaHrace(b.side).h;
-    const s = (b.kind === "radnice" || b.kind === "hrad") ? 8 : 5;
-    MMX.fillRect(b.x * sx - s / 2, b.y * sy - s / 2, s, s);
-  }
-  for(const j of G.jednotky){
-    if(j.mrtvy || !vidim(j)) continue;
-    MMX.fillStyle = barvaHrace(j.side).h;
-    MMX.fillRect(j.x * sx - 2, j.y * sy - 2, 4, 4);
+  /* v154: každá tečka má okraj (tmavý, černý hráč světlý), ať je vidět na trávě, písku i vodě.
+     Napřed všechny okraje, pak barvy – vojsko namačkané k sobě tak zůstane barevné. */
+  const body = [];
+  for(const b of G.budovy) if(!b.mrtvy && vidim(b)) body.push(b, (b.kind === "radnice" || b.kind === "hrad") ? 8 : 5);
+  for(const j of G.jednotky) if(!j.mrtvy && vidim(j)) body.push(j, 4);
+  for(let kolo = 0; kolo < 2; kolo++) for(let i = 0; i < body.length; i += 2){
+    const e = body[i], c = barvaHrace(e.side), s = body[i+1] + (kolo ? 0 : 2);
+    MMX.fillStyle = kolo ? c.h : c === BARVY[9] ? "#e8e8f0" : "#14100a";
+    MMX.fillRect(e.x * sx - s / 2, e.y * sy - s / 2, s, s);
   }
   if(typeof MLHA !== "undefined" && MLHA.zap && MLHA.znam && typeof mmZavoj === "function"){
     const zav = mmZavoj();
@@ -55565,7 +55565,7 @@ VERZE = "v145";
 /* v150 – kdo padne, dívá se dál (p66); bronzová a zlatá zbroj (p44) */
 /* v152 – jména, povyšování, pokřik a smajlíci odložené na jindy (na-jindy/p65-slava.html) */
 /* v153 – film přísně podle času (p52), hlídání armády (p67), kopí podle obrázku (p59, p44) */
-VERZE = "v153";
+VERZE = "v154";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
