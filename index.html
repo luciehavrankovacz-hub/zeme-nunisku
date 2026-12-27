@@ -35706,7 +35706,7 @@ function jdiK(e, tx, ty, dt, odstup){
   // tolerance 0.6 px – bez ní se kvůli zaokrouhlování nikdy „nedojde" a panáček
   // věčně přešlapuje kousíček od cíle (a netěží ani nestaví)
   if(d <= odstup + 0.6) return true;
-  const v = statJ(e.kind, e.side, "rychlost")*(e.odvaha > G.cas ? 1.25 : 1);   // bojový pokřik krále
+  const v = statJ(e.kind, e.side, "rychlost");
   const kr = Math.min(d - odstup, v*dt);
   e.x += dx/d*kr; e.y += dy/d*kr;
   e.x = klam(e.x, 20, SVET_W-20); e.y = klam(e.y, 20, SVET_H-20);
@@ -37709,7 +37709,7 @@ function ukazNapovedu(){
     • <b>🙏 Mnich</b> z kostela sám léčí zraněné. Nebojuje, tak ho hlídej!<br>
     • <b>W A S D</b> / šipky / okraj obrazovky – posouvej mapu, <b>kolečkem myši</b> přibližuješ<br>
     • Vyber <b>Radnici</b> a cvič vesničany. Vesničan umí <b>stavět budovy</b><br>
-    • <b>V</b> = všichni vojáci, <b>T</b> = všichni těžit, <b>B</b> = bojový pokřik krále, <b>mezerník</b> = pauza, <b>Esc</b> = zruš stavění<br><br>
+    • <b>V</b> = všichni vojáci, <b>T</b> = všichni těžit, <b>mezerník</b> = pauza, <b>Esc</b> = zruš stavění<br><br>
     <b>Cíl:</b> zabít KRÁLE 👑 všech nepřátel a svého uhlídat za hradbami.
     O radnici přijít můžeš – hraje se o krále. Vydrží-li jen tvůj tým, vyhráváš!`;
   otevri("mNapoveda");
@@ -37726,10 +37726,6 @@ function ukazNovinky(){
     • <b>👑 Opravdový král</b> – zlatá koruna s drahokamy a sametem, červený plášť s hermelínem a královské žezlo<br>
     • <b>🛡️ Štíty se znakem národa</b> – uprostřed štítu mají pejsci pejska, pandíci pandu… a vojáci nosí krásné pláště<br>
     • <b>🪓 Každá práce má svoje nářadí</b> – sekera na stromy, krumpáč na kámen a zlato, kladivo na stavění, srp na pole<br>
-    • <b>⭐ Vojáci povyšují</b> – kdo porazí 2, 5 a 10 nepřátel, dostane hvězdičky, uzdraví se a je silnější. Rytíř má bronzovou zbroj a LEGENDA má celou zlatou i se zlatým mečem!<br>
-    • <b>🏷️ Každý panáček má jméno</b> – klikni na něj, zamává ti a dole uvidíš, jak se jmenuje<br>
-    • <b>📯 Bojový pokřik</b> – klikni na krále: vojáci kolem něj (i spojenci) jsou 12 vteřin silnější a rychlejší<br>
-    • <b>😀 Smajlíci pro kamarády</b> – vlevo nahoře vyber smajlíka, vyskočí všem na obrazovce i nad tvým králem<br>
     • <b>💤 Flákači spí</b> – kdo nemá co dělat, usne<br>
     • <b>🌊 Plynulé i na slabším internetu</b> – když spojení na chvilku škytne, postavičky u kamaráda jdou dál a neposkočí<br>
     • <b>👀 Kamarád vidí totéž co tvůrce hry</b> – šípy, koule, náklad na zádech, frontu výcviku, praporek i všechna upozornění<br>
@@ -50187,7 +50183,7 @@ R3.panacek = function(e, dt, jem){
   if(e.kind === "vesnican"){ const nak = e.naklad && e.naklad.ks > 0 ? {drevo: 1, zelezo: 2, zlato: 3, jidlo: 4}[e.naklad.typ]||0 : 0; zb = s.nast*10+nak; }
   else if(s.akce === 1) zb = (s.styl||0)*10+5;
   const lod = J.lod, y = (lod ? HLADINA+1.5 : Math.max(HLADINA-3, this.vyska(e.x, e.y)))+hop;
-  this.pis(this.davkaJ(civKey(e.side), e.kind, jem), e.x, y, e.y, this.meritko(e), s.yaw, s.kf, s.chod, s.af, this.barvaT(e.side), s.zas, 0, Math.min(s.sem, .999)+(e.kind === "kral" || FILM.hraje ? 0 : SLAVA.hodnost(e)), s.akce*100+zb, s.sila);
+  this.pis(this.davkaJ(civKey(e.side), e.kind, jem), e.x, y, e.y, this.meritko(e), s.yaw, s.kf, s.chod, s.af, this.barvaT(e.side), s.zas, 0, Math.min(s.sem, .999), s.akce*100+zb, s.sila);
   if(!lod) this.dek.dej(e.x, 0, e.y, e.r*3.1, 0, 0, 0, urKval() === 0 || !jem ? .42 : .34, 0, 1);   // měkký stín přímo pod nohama
   if(lod && s.chod > .3){
     s.pena -= dt;
@@ -53707,7 +53703,7 @@ const ROZ = {
       const d = Math.hypot(X-u.x, Y-u.y); if(d < st+8){ u.odh = null; continue; }
       const k = Math.min(110, d)/d, nx = u.x+(X-u.x)*k, ny = u.y+(Y-u.y)*k;
       if(TEREN.pripraven && !TEREN.rovneProjde(u, u.x, u.y, nx, ny) || typeof cestaVolnaBudov === "function" && !cestaVolnaBudov(u.x, u.y, nx, ny, u)){ u.odh = null; continue; }   // musí oklikou – počká si na hostitele
-      u.odh = {X, Y, st, x: u.x, y: u.y, ix: u.x, iy: u.y, t: 0, vraci: false, v: statJ(u.kind, u.side, "rychlost")*(u.odvaha > G.cas ? 1.25 : 1)};
+      u.odh = {X, Y, st, x: u.x, y: u.y, ix: u.x, iy: u.y, t: 0, vraci: false, v: statJ(u.kind, u.side, "rychlost")};
     }
   },
   posun(u, dt, r){
@@ -54129,183 +54125,19 @@ function naradi3(t){
   });
 }
 /* ============================================================
-   96) SLÁVA: JMÉNA, POVYŠOVÁNÍ, BOJOVÝ POKŘIK, SMAJLÍCI  (v149)
-   „necim me prekvap … nejake vylepseni postavicek" (žádné relikvie, žádné
-   superjednotky). Čtyři věci:
-   A) každý panáček má jméno (počítá se z jeho čísla, takže ho všichni hráči
-      vidí stejné a nic se neposílá) a za poražené nepřátele povýší;
-   B) král umí bojový pokřik – vojáci kolem něj jsou 12 s silnější a rychlejší;
-   C) kamarádi si během hry posílají smajlíky, vyskočí jim nad králem;
-   D) na kliknutí panáček zamává a kdo se fláká, ten usne.
-   Pravidla počítá jen hostitel. Kamarádům chodí: „povys" (kdo právě povýšil),
-   „hodn" (celý seznam, ať ho má i ten, kdo se vrátil po výpadku), „pokrik"
-   a „smajl".
+   96) KDO SE FLÁKÁ, TEN SPÍ  (v149, zůstalo ve v152)
+   Jména se zamáváním, povyšování s hvězdičkami, bojový pokřik a smajlíci
+   tu byly taky, ale na přání ("ty prvni ctyri prekvapeni vymaz ty jsou spis
+   takovy bonusovy na jindy") jsou odložené v na-jindy/p65-slava.html.
+   Jak je vrátit, je napsané v na-jindy/JAK-VRATIT.md.
    ============================================================ */
-const SLAVA = {
-  MEZE: [2, 5, 10], TITUL: ["", "Zkušený bojovník", "Rytíř", "LEGENDA"], SILA: [1, 1.10, 1.20, 1.35],
-  POKRIK_S: 12, POKRIK_CEKA: 150, POKRIK_R: 430, SMAJLICI: ["😂", "😎", "👍", "😱", "😡", "🤝", "👑", "⚔️", "🏆", "😴"],
-  mava: new Map(), vlny: [], bubliny: [], podpis: "", poslal: 0,
-  zacni(){ this.mava.clear(); this.vlny.length = 0; this.podpis = ""; for(const b of this.bubliny) b.el.remove(); this.bubliny.length = 0; const r = document.getElementById("smajlRada"); if(r) r.classList.remove("zap"); },
-  bojovnik(e){ const J = JED[e.kind]; return !!J && J.utok > 0 && !J.lod && !J.stroj && e.kind !== "vesnican"; },
-  jmeno(e){ return FILM.JMENA[e.id*7%FILM.JMENA.length]; },
-  /* 0–3 hvězdičky; hostitel je má z počtu poražených, kamarád ze zprávy */
-  hodnost(e){ if(SYNC.jsemKlient()) return e.hodn||0; const n = e.porazil||0; return this.bojovnik(e) || e.kind === "vesnican" ? (n >= 10 ? 3 : n >= 5 ? 2 : n >= 2 ? 1 : 0) : 0; }
-};
-
-/* ---------- A) povýšení ---------- */
-const zabijPredSlavou = zabij;
-zabij = function(e, kdo){
-  const h = kdo && kdo.druh === "jednotka" && !SYNC.jsemKlient() ? SLAVA.hodnost(kdo) : -1, r = zabijPredSlavou.apply(this, arguments);
-  if(h >= 0 && !kdo.mrtvy){ const n = SLAVA.hodnost(kdo); if(n > h){ kdo.hp = Math.max(kdo.hp, kdo.maxHp); SLAVA.povysil(kdo, n); if(G.rezim === "multi" && SYNC.jsemHost()) NET.posli({typ: "povys", id: kdo.id, h: n}); } }
-  return r;
-};
-const ublizPredSlavou = ubliz;
-ubliz = function(cil, dmg, u){ return ublizPredSlavou.call(this, cil, u && u.druh === "jednotka" && dmg > 0 ? dmg*SLAVA.SILA[SLAVA.hodnost(u)]*(u.odvaha > G.cas ? 1.25 : 1) : dmg, u); };
-SLAVA.povysil = function(e, n){
-  if(jeMuj(e.side) && n >= 2){ zprava((n === 3 ? "🌟 " : "⭐ ")+"<b>"+this.jmeno(e)+"</b> je teď "+(n === 3 ? "<b>LEGENDA</b>! Nikdo se mu nevyrovná." : "Rytíř!"), "dobre"); zvuk("povys"); }
-  if(e.mlhaSkryt || mimoObraz(e.x, e.y)) return;
-  jiskra(e.x, e.y-e.vel*.9, "⭐".repeat(n), "#ffe08a"); if(!R3.zap) return;
-  const y = R3.vyska(e.x, e.y); this.vlny.push({x: e.x, z: e.y, t: 0, d: .7, r: e.vel*(1.2+n*.35)});
-  for(let i = 0; i < 10+n*6; i++){ const a = Math.random()*6.283, s = 14+Math.random()*26; R3.cast(e.x+Math.cos(a)*e.vel*.3, y+e.vel*.3, e.y+Math.sin(a)*e.vel*.3, Math.cos(a)*s, 45+Math.random()*60, Math.sin(a)*s, 3+Math.random()*3, i%3 ? "#ffd447" : "#fff6cc", .7+Math.random()*.6, 1, {gr: 60}); }
-};
-SLAVA.seznam = function(){ const L = []; for(const e of G.jednotky) if(!e.mrtvy && e.porazil >= 2){ const h = this.hodnost(e); if(h) L.push(e.id, h); } return L; };
-
-/* ---------- B) bojový pokřik ---------- */
-SLAVA.pokrik = function(side){
-  const H = G.hraci[side], k = G.jednotky.find(j => j.side === side && j.kind === "kral" && !j.mrtvy && !j.naPalube); if(!H || !k || G.konec || H.porazen) return false;
-  if(H.pokrikDo > G.cas){ if(!H.bot) ROZ.rekni(side, "📯 Král ještě nabírá dech. Znovu může za "+this.zaKolik(side)+".", "zle"); return false; }
-  const L = G.jednotky.filter(j => !j.mrtvy && !j.naPalube && j.side >= 0 && !jeNepritel(side, j.side) && this.bojovnik(j) && dist(j, k) <= this.POKRIK_R);
-  if(L.length < 2){ if(!H.bot) ROZ.rekni(side, "📯 Kolem krále nejsou žádní vojáci. Přiveď je k němu blíž!", "zle"); return false; }
-  this.pokrikPlati(side, L); if(G.rezim === "multi" && SYNC.jsemHost()) NET.posli({typ: "pokrik", side, ids: L.map(j => j.id)});
-  return true;
-};
-SLAVA.zaKolik = function(side){ const s = Math.max(0, Math.ceil((G.hraci[side].pokrikDo||0)-G.cas)); return Math.floor(s/60)+":"+String(s%60).padStart(2, "0"); };
-/* co se stane u každého hráče na obrazovce (a u hostitele i doopravdy) */
-SLAVA.pokrikPlati = function(side, L){
-  const H = G.hraci[side], k = L.find(j => j.kind === "kral" && j.side === side); H.pokrikDo = G.cas+this.POKRIK_CEKA; for(const j of L) j.odvaha = G.cas+this.POKRIK_S;
-  if(jeMuj(side)) zprava("📯 <b>Do boje!</b> "+(L.length-(k ? 1 : 0))+" vojáků je na 12 vteřin silnějších a rychlejších!", "dobre");
-  else if(L.some(j => jeMuj(j.side))) zprava("📯 Král hráče "+bezpecnyText(H.jm)+" povzbudil i tvoje vojáky!", "dobre");
-  const vidim = k && !k.mlhaSkryt && !mimoObraz(k.x, k.y); if(vidim || jeMuj(side)) zvuk("pokrik"); if(!vidim) return;
-  const t = performance.now(); for(const j of L) if(!j.mlhaSkryt) this.mava.set(j.id, t+(j === k ? 1500 : 500+j.id%5*120+dist(j, k)*1.4));
-  for(let i = 0; i < 3; i++) this.vlny.push({k, x: k.x, z: k.y, t: -i*.16, d: .95, r: this.POKRIK_R*.95});
-  jiskra(k.x, k.y-k.vel*1.1, "📯 Do boje!", "#ffe08a"); let n = 0; for(const j of L) if(j !== k && !j.mlhaSkryt && n++ < 7) setTimeout(() => { if(!j.mrtvy && G.bezi) jiskra(j.x, j.y-j.vel*.8, ["HURÁ!", "Hej!", "Za krále!", "Jdeme!"][j.id%4], "#fff3c4"); }, 260+n*90);
-};
-{ const z = zvuk; zvuk = function(t){
-  if(t !== "pokrik" && t !== "povys") return z.apply(this, arguments); if(ROZ.cizi >= 0 || G.zvukZap === false || G.tichoDoby > 0) return;
-  try{
-    if(t === "povys") [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => ton(f, f, i === 3 ? .4 : .12, "triangle", .07), i*85));
-    else{ [[196, 0, .24], [196, 270, .14], [294, 430, .75], [392, 1040, .95]].forEach(q => setTimeout(() => { ton(q[0], q[0]*1.005, q[2], "sawtooth", .055); ton(q[0]*1.5, q[0]*1.505, q[2], "triangle", .04); ton(q[0]/2, q[0]/2, q[2], "sawtooth", .04); }, q[1])); [0, 430, 1040].forEach(q => setTimeout(() => ton(110, 42, .3, "sine", .13), q)); setTimeout(() => sumTrysk(.7, .05, 900, 1500, "bandpass", 1.2), 1100); }
-  }catch(e){}
-}; }
-SLAVA.klikPokrik = function(){
-  if(G.konec || G.divak) return; const me = G.ja, k = G.jednotky.find(j => j.kind === "kral" && jeMuj(j.side) && !j.mrtvy); if(!k) return;
-  if(G.hraci[me].pokrikDo > G.cas){ zvuk("chyba"); zprava("📯 Král ještě nabírá dech. Znovu může za "+this.zaKolik(me)+".", "zle"); return; }
-  zvuk("klik"); if(SYNC.jsemKlient()) NET.posli({typ: "cmd", cmd: "pokrik", side: me}); else this.pokrik(me); obnovPanel();
-};
-const provedCiziPredSlavou = SYNC.provedCizi;
-SYNC.provedCizi = function(m){
-  if(m && m.cmd === "pokrik"){ if(G.hraci[m.side] && !G.hraci[m.side].bot) SLAVA.pokrik(m.side); return; }
-  if(m && m.cmd === "smajl"){ SLAVA.smajlVsem(m.side, m.i); return; }
-  return provedCiziPredSlavou.apply(this, arguments);
-};
-window.addEventListener("keydown", e => { const a = document.activeElement; if(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable) || e.ctrlKey || e.metaKey || e.repeat) return; if(e.key.toLowerCase() === "b" && G.bezi && !G.pauza && !(FILM && FILM.hraje)) SLAVA.klikPokrik(); });
-/* počítače ho umí taky: když se kolem jejich krále opravdu bojuje */
-SLAVA.boti = function(){ G.hraci.forEach((h, i) => { if(!h.bot || h.porazen || h.pokrikDo > G.cas) return; const k = G.jednotky.find(j => j.side === i && j.kind === "kral" && !j.mrtvy); if(!k) return; let n = 0; for(const j of G.jednotky) if(j.side === i && !j.mrtvy && j.stav === "utok" && j.cilE && j.cilE.druh === "jednotka" && this.bojovnik(j) && dist(j, k) < this.POKRIK_R && dist(j, j.cilE) < 170) n++; if(n >= 5) this.pokrik(i); }); };
-
-/* ---------- C) smajlíci ---------- */
-SLAVA.smajlKdy = [];
-SLAVA.smajlVsem = function(side, i){
-  if(!G.hraci[side] || !this.SMAJLICI[i|0]) return; const t = performance.now(); if(t-(this.smajlKdy[side]||-9e9) < 900) return; this.smajlKdy[side] = t;
-  if(G.rezim === "multi" && SYNC.jsemHost()) NET.posli({typ: "smajl", side, i: i|0}); this.ukazSmajl(side, i|0);
-};
-SLAVA.klikSmajl = function(i){ const t = performance.now(); if(t-(this.klikl||-9e9) < 950) return; this.klikl = t; if(SYNC.jsemKlient()) NET.posli({typ: "cmd", cmd: "smajl", side: G.ja, i}); else this.smajlVsem(G.ja, i); document.getElementById("smajlRada").classList.remove("zap"); };
-SLAVA.ukazSmajl = function(side, i){
-  const H = G.hraci[side], z = this.SMAJLICI[i]; if(!H || !z || !G.bezi) return; let d = document.getElementById("smajlPole"); if(!d){ d = document.createElement("div"); d.id = "smajlPole"; document.body.appendChild(d); }
-  const s = document.createElement("div"), b = document.createElement("b"), n = document.createElement("span"); b.textContent = z; n.textContent = H.jm; n.style.color = barvaHrace(side).h; s.append(b, n); d.appendChild(s); while(d.children.length > 4) d.firstChild.remove(); setTimeout(() => s.remove(), 3200);
-  zvuk("mince"); const k = G.jednotky.find(j => j.side === side && j.kind === "kral" && !j.mrtvy); if(!k || !R3.zap || !R3.popisky) return;
-  for(const q of this.bubliny.filter(q => q.k === k)) q.el.remove(); this.bubliny = this.bubliny.filter(q => q.k !== k); const el = document.createElement("div"); el.className = "smajlBub"; el.textContent = z; el.style.display = "none"; R3.popisky.appendChild(el); this.bubliny.push({k, el, do: performance.now()+3200}); this.mava.set(k.id, performance.now()+900);
-};
-window.addEventListener("DOMContentLoaded", () => {
-  const h = document.getElementById("hra"), b = document.createElement("button"), r = document.createElement("div"); b.id = "smajlTl"; b.textContent = "😀"; b.title = "Pošli smajlíka ostatním hráčům"; r.id = "smajlRada";
-  SLAVA.SMAJLICI.forEach((z, i) => { const q = document.createElement("button"); q.textContent = z; q.onclick = () => SLAVA.klikSmajl(i); r.appendChild(q); }); b.onclick = () => { r.classList.toggle("zap"); zvuk("klik"); }; h.append(b, r);
-});
-{ const s = document.createElement("style"); s.textContent = `
-#smajlTl{position:fixed;left:10px;top:100px;z-index:99;width:42px;height:38px;border:2px solid #c9973a;border-radius:9px;background:linear-gradient(180deg,#4a3411,#2a1c07);font-size:22px;line-height:1;cursor:pointer;padding:0;display:none;box-shadow:0 2px 8px #0007}#smajlTl:hover{filter:brightness(1.25)}
-#smajlRada{position:fixed;left:58px;top:98px;z-index:99;display:none;flex-wrap:wrap;gap:5px;padding:5px;max-width:270px;border-radius:11px;background:#20160ae8;border:2px solid #c9973a}#smajlRada.zap{display:flex}#smajlRada button{width:46px;height:42px;font-size:26px;line-height:1;border:0;border-radius:8px;background:#ffffff1c;cursor:pointer;padding:0}#smajlRada button:hover{background:#ffd96b66;transform:scale(1.12)}
-#smajlPole{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:120;display:flex;gap:10px;pointer-events:none}#smajlPole div{display:flex;flex-direction:column;align-items:center;padding:6px 14px 7px;border-radius:14px;background:#1b1408d9;border:2px solid #ffd96b;animation:smajlPop 3.2s both}#smajlPole b{font-size:44px;line-height:1.05}#smajlPole span{font:bold 14px Georgia,serif;text-shadow:0 1px 2px #000,0 0 3px #000;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.smajlBub{position:absolute;left:0;top:0;font-size:30px;line-height:1;padding:7px 9px 6px;border-radius:16px;background:#fffdf4;border:2px solid #5b3d12;box-shadow:0 3px 10px #0006;pointer-events:none;will-change:transform}.smajlBub:after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffdf4}
-@keyframes smajlPop{0%{transform:scale(.2);opacity:0}8%{transform:scale(1.18);opacity:1}14%{transform:scale(1)}88%{opacity:1}100%{transform:translateY(-16px);opacity:0}}
-#stavSite{top:146px!important}body.mobil #stavSite{top:134px!important}body.mobil #smajlTl{left:6px;top:92px;width:38px;height:34px}body.mobil #smajlRada{left:50px;top:90px}
-#portret .jm .kdo{color:#ffd96b;display:block}#portret .jm .hv{display:block;font-size:10px;letter-spacing:1px;line-height:1.1}`; document.head.appendChild(s); }
-
-/* ---------- co přijde kamarádovi ---------- */
-const prijmiPredSlavou = NET.prijmi;
-NET.prijmi = function(m){
-  if(m && !NET.jsemHost && G.bezi){
-    if(m.typ === "povys"){ const e = G.jednotky.find(j => j.id === m.id), h = klam(m.h|0, 0, 3); if(e && !(e.hodn >= h)){ e.hodn = h; SLAVA.povysil(e, h); } return; }
-    if(m.typ === "hodn"){ if(Array.isArray(m.L)){ const M = new Map(); for(let i = 0; i+1 < m.L.length; i += 2) M.set(m.L[i], klam(m.L[i+1]|0, 0, 3)); for(const e of G.jednotky) e.hodn = M.get(e.id)||0; if(Array.isArray(m.p)) m.p.forEach((c, i) => { if(G.hraci[i]) G.hraci[i].pokrikDo = +c||0; }); } return; }
-    if(m.typ === "pokrik"){ if(G.hraci[m.side] && Array.isArray(m.ids)){ const M = new Set(m.ids), L = G.jednotky.filter(j => M.has(j.id) && !j.mrtvy); if(!G.konec) SLAVA.pokrikPlati(m.side, L); } return; }
-    if(m.typ === "smajl"){ SLAVA.ukazSmajl(m.side, m.i|0); return; }
-  }
-  return prijmiPredSlavou.apply(this, arguments);
-};
-/* jednou za vteřinu: seznam povýšených (když se změnil, a pro jistotu po 8 s), počítače, smajlík */
-setInterval(() => {
-  const mp = G.bezi && G.rezim === "multi" && !(FILM && FILM.hraje) && !G.konec, b = document.getElementById("smajlTl"); if(b && (b.style.display === "block") !== mp){ b.style.display = mp ? "block" : "none"; if(!mp) document.getElementById("smajlRada").classList.remove("zap"); }
-  if(!G.bezi || G.konec || G.pauza || SYNC.jsemKlient()) return;
-  try{ SLAVA.boti(); if(!mp || !SYNC.jsemHost()) return; const L = SLAVA.seznam(), p = G.hraci.map(h => Math.round(h.pokrikDo||0)), s = L.join()+"|"+p.join(), t = performance.now(); if(s === SLAVA.podpis && t-SLAVA.poslal < 8000) return; SLAVA.podpis = s; SLAVA.poslal = t; if(L.length || p.some(x => x)) NET.posli({typ: "hodn", L, p}); }catch(e){ console.error(e); }
-}, 1000);
-
-/* ---------- D) zamávání a spánek ---------- */
-const vyberPredSlavou = vyber;
-vyber = function(pole){
-  const r = vyberPredSlavou.apply(this, arguments); if(R3.zap && G.bezi && !G.konec && G.sel.length && G.sel.length <= 8){ const t = performance.now(); for(const e of G.sel) if(e.druh === "jednotka" && jeMuj(e.side) && !e.mrtvy && e.r3 && e.r3.chod < .1 && e.r3.sila < .1) SLAVA.mava.set(e.id, t+520+e.id%3*70); } return r;
-};
 setInterval(() => { if(!G.bezi || G.konec || G.pauza || FILM.hraje) return; let n = 0; for(const e of FLAK.L) if(!e.mrtvy && e.flT > 9 && Math.random() < .5 && n < 5 && !mimoObraz(e.x, e.y)){ n++; jiskra(e.x+7, e.y-e.vel*.75, "💤", "#dbeaff"); } }, 1300);
-
-/* ---------- jméno a hvězdičky v panelu, tlačítko pokřiku ---------- */
-const obnovPanelPredSlavou = obnovPanel;
-obnovPanel = function(){
-  const r = obnovPanelPredSlavou.apply(this, arguments), e = G.sel[0]; if(!e || e.mrtvy || e.druh !== "jednotka" || G.konec) return r;
-  const J = JED[e.kind]; if(G.sel.length === 1 && !J.lod && !J.stroj && e.kind !== "karavan"){ const d = document.querySelector("#portret .jm"), h = SLAVA.hodnost(e); if(d && !d.querySelector(".kdo")){ const q = document.createElement("span"); q.className = "kdo"; q.textContent = (e.kind === "kral" ? "Král " : "")+SLAVA.jmeno(e); if(e.kind === "kral") d.textContent = ""; d.prepend(q); if(h){ const w = document.createElement("span"); w.className = "hv"; w.textContent = "⭐".repeat(h)+" "+(h === 3 ? "LEGENDA" : h === 2 ? "Rytíř" : ""); w.title = SLAVA.TITUL[h]+": o "+Math.round((SLAVA.SILA[h]-1)*100)+" % silnější"; d.appendChild(w); } } }
-  const A = document.getElementById("akce"); if(A && G.sel.some(u => u.kind === "kral" && jeMuj(u.side) && !u.mrtvy)){
-    const c = (G.hraci[G.ja].pokrikDo||0)-G.cas, hot = !(c > 0); A.insertBefore(tlacitko("📯", "Bojový pokřik", hot ? "PŘIPRAVENO!" : "za "+SLAVA.zaKolik(G.ja), hot, () => SLAVA.klikPokrik(), "<b>Bojový pokřik</b> (klávesa B)<br>Král svolá vojáky, kteří stojí kolem něj. Na 12 vteřin jsou o čtvrtinu silnější a rychlejší – i spojenci! Potom si král 2 a půl minuty odpočine."), A.firstChild); }
-  return r;
-};
-
-/* ---------- kreslení: hvězdičky nad hlavou, záře legend, vlny pokřiku, bubliny ---------- */
-const HVEZDA = [[0,10],[2.6,3.7],[9.5,3.1],[4.2,-1.4],[5.9,-8.1],[0,-4.4]];
-SLAVA.davka = function(){ let D = R3.davky.Jhvezda; if(!D){ const t = new Tvar(); t.geo(tvarVyrez("hvezda", HVEZDA, 4, true, 1), "#ffb914", {svit: 1, ao: 0, rx: -.85}); D = R3.davky.Jhvezda = new Davka(t.hotovo(), R3.matJ, {kap: 32, bezStinu: true}); D.uzel.renderOrder = .6; D.zacni(); } return D; };
-const panacekPredSlavou = R3.panacek;
-R3.panacek = function(e, dt, jem){
-  if(FILM.hraje || !G.bezi) return panacekPredSlavou.call(this, e, dt, jem);
-  const t = performance.now(), M = SLAVA.mava, m = M.size ? M.get(e.id) : 0; if(m > t) e.slavi = 2; else if(e.slavi === 2){ e.slavi = 0; if(m) M.delete(e.id); }
-  const r = panacekPredSlavou.call(this, e, dt, jem); if(e.mrtvy) return r;
-  const h = SLAVA.hodnost(e), od = e.odvaha > G.cas; if(!h && !od) return r;
-  const y = this.vyska(e.x, e.y), k = e.vel;
-  if(od){ const z = Math.min(1, (e.odvaha-G.cas)/2); this.dek.dej(e.x, .7, e.y, e.r*3.5+Math.sin(this.cas*7+e.id)*1.5, 1, .55, .12, .85*z, 0, 0, 1, .20); if(jem && Math.random() < dt*3.5) this.cast(e.x+(Math.random()-.5)*k*.6, y+4, e.y+(Math.random()-.5)*k*.6, 0, 26+Math.random()*22, 0, 2.6+Math.random()*2, Math.random() < .5 ? "#ff9a2e" : "#ffd447", .6, 1, {od: .6}); }
-  if(!h) return r;
-  if(h === 3){ this.dek.dej(e.x, .6, e.y, e.r*4.1, 1, .82, .30, .75+.2*Math.sin(this.cas*2.6+e.id), 0, 0, 1, .10); if(jem && Math.random() < dt*2.2) this.cast(e.x+(Math.random()-.5)*k*.8, y+Math.random()*k*.8, e.y+(Math.random()-.5)*k*.8, 0, 9, 0, 2.2+Math.random()*2.4, "#fff2b0", .7, 1); }
-  const v = this.meritko(e), vys = (e.kind === "slon" ? 128 : e.kind === "jezdec" || e.kind === "pruzkumnik" ? 122 : e.kind === "kral" ? 118 : e.kind === "kopijnik" ? 112 : 104)*v, sz = Math.max(.42, Math.min(.62, .5*v*1.6)), D = SLAVA.davka();
-  for(let i = 0; i < h; i++) this.pis(D, e.x+(i-(h-1)/2)*sz*19, y+vys+(i === 1 && h === 3 ? sz*7 : 0)+Math.sin(this.cas*2.2+e.id+i*.6)*1.2, e.y, sz, Math.sin(this.cas*1.6+e.id+i*.5)*.5, 0, 1, 0, BILA3, 0, 0, 0, 600, 0);
-  return r;
-};
-const kresliKoncePredSlavou = R3.kresliKonce;
-R3.kresliKonce = function(dt, jem){
-  const r = kresliKoncePredSlavou.apply(this, arguments), V = SLAVA.vlny;
-  for(let i = V.length-1; i >= 0; i--){ const v = V[i]; v.t += dt; if(v.t >= v.d){ V.splice(i, 1); continue; } if(v.t < 0) continue; if(v.k && !v.k.mrtvy){ v.x = v.k.x; v.z = v.k.y; } const k = v.t/v.d; this.dek.dej(v.x, .9, v.z, v.r*(.12+.88*(1-(1-k)*(1-k))), 1, .78, .26, .95*(1-k), 0, 0, 1, .05+.10*(1-k)); }
-  const t = performance.now(), B = SLAVA.bubliny; for(let i = B.length-1; i >= 0; i--){ const b = B[i]; if(t > b.do || b.k.mrtvy || !G.bezi || FILM.hraje){ b.el.remove(); B.splice(i, 1); continue; }
-    const v = !(MLHA.zap && b.k.mlhaSkryt) && this.videt(b.k.x, b.k.y, 40); b.el.style.display = v ? "" : "none"; if(!v) continue; const p = this.naObraz(b.k.x, this.vyska(b.k.x, b.k.y)+b.k.vel*1.32, b.k.y); b.el.style.transform = "translate("+p.x.toFixed(1)+"px,"+p.y.toFixed(1)+"px) translate(-50%,-100%)"; }
-  return r;
-};
-const spustHruPredSlavou = spustHru;
-spustHru = function(){ SLAVA.zacni(); return spustHruPredSlavou.apply(this, arguments); };
 /* ============================================================
    97) DIVÁK: KDO PADNE, DÍVÁ SE DÁL  (v150)
    Našla to dlouhá zkušební hra ve čtyřech: když kamarádovi padl král, jeho
    hra se zastavila (G.konec) – neviděl, jak bitva dopadla, a ve filmu mu
    chyběl konec. Tvůrce hry se přitom po prohře dívat mohl. Teď jsou na tom
-   všichni stejně: celá mapa odkrytá, smajlíci fungují a film je až po
+   všichni stejně: celá mapa odkrytá a film je až po
    opravdovém konci, se všemi padlými králi.
    ============================================================ */
 const DIVAK = {
@@ -54484,7 +54316,7 @@ vyber = function(pole){ return vyberPredZamkemV2((G.konec || G.divak) ? [] : pol
 
 const posliPredZamkem = NET.posli;
 NET.posli = function(m){
-  if(m && m.typ === "cmd" && m.cmd !== "smajl" && (G.konec || G.divak)) return;
+  if(m && m.typ === "cmd" && (G.konec || G.divak)) return;
   return posliPredZamkem(m);
 };
 
@@ -55549,7 +55381,8 @@ VERZE = "v145";
 /* v149 – královský šatník, štíty a nářadí (p64), povyšování, pokřik a smajlíci (p65), balíčky na náhradní cestě (p60) */
 /* v151 – návrat po F5 i do plné hry osmi hráčů (p10, p60) */
 /* v150 – kdo padne, dívá se dál (p66); bronzová a zlatá zbroj (p44) */
-VERZE = "v151";
+/* v152 – jména, povyšování, pokřik a smajlíci odložené na jindy (na-jindy/p65-slava.html) */
+VERZE = "v152";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
