@@ -37721,7 +37721,6 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
-    • <b>⭐ Speciální jednotky</b> – každý národ má jednu svou, kterou nikdo jiný nemá: 🥷 Číči stínovou kočku, 🛷 Pejsci psí spřežení, 🎆 Pandíci raketový vůz, 🦅 Clawsby létajícího gryfa, 🛟 Bobříci léčivou loď a 🌸 Myšky květinovou vílu<br>
     • <b>🏛️ Div světa</b> – obrovská a hrozně drahá stavba, u každého národa úplně jiná a nádherná. Léčí všechny tvoje i spojenecké jednotky naráz, které kolem sebe vidí, a mnohem rychleji než mnich. Každý může mít jen jeden<br>
     • <b>❄️ Roční období</b> – na podzim se listí barví a padá, v zimě napadne sníh a řeky i jezera zamrznou, takže se po nich dá přejít. Než led praskne, hra tě varuje<br>
     • <b>🗺️ Moje mapy</b> – nakresli si vlastní svět: vodu, skály, lesy, zlato, železo i to, kde kdo začíná. Kamarád, který se připojí, mapu dostane sám, nebo mu ji pošli odkazem<br>
@@ -37730,7 +37729,7 @@ function ukazNovinky(){
     • <b>🪟 Okénko dole se už neplete</b> – tomu, kdo hru vytvořil, do něj skákaly věci kamarádů a rušily mu rozestavěnou budovu. Opraveno! A všechna tlačítka se vejdou, žádné není uříznuté<br>
     • <b>👆👆 Dvojklik vybere všechny stejné</b> – klikni dvakrát na panáčka nebo budovu a vyberou se všichni stejní, které právě vidíš<br>
     • <b>🏭 Výcvik ve všech budovách naráz</b> – vyber víc kasáren a jeden klik vycvičí vojáka v každých. Se <b>Shiftem</b> (na Xboxu a telefonu tlačítko „Po dvou“) dvakrát tolik<br>
-    • <b>⚖️ Národy jsou vyrovnané</b> – stejné budovy, síla, rychlost i ceny, liší se jen speciální jednotkou<br>
+    • <b>⚖️ Národy jsou vyrovnané</b> – všechny mají stejné jednotky, budovy, sílu, rychlost i ceny<br>
     • <b>🪓 Opravdové zvuky</b> – sekání do dřeva, krumpáč na kámen, kladivo, lopata, pád stromu, meče i luk jsou skutečné nahrávky<br>
     • <b>🎨 Pláště v tvojí barvě</b> – i král a průzkumník mají plášť v barvě, kterou sis vybral<br>
     • <b>⚡ Reaguje hned i u kamarádů</b> – kdo se připojí, uvidí položenou stavbu okamžitě a panáčci hned vyrazí i oklikou kolem domu<br>
@@ -42654,7 +42653,7 @@ if(typeof kresliCivTabulku === "function"){
     const el = document.getElementById("civTabulka");
     if(!el) return;
     const druhy = [["vojak","⚔️"],["lukostrelec","🏹"],["jezdec","🐴"],["slon","🐘"]];
-    el.innerHTML = '<div style="padding:4px 0 8px;font-size:13.5px"><b>⚖️ Všechny národy mají stejné budovy, sílu, rychlost i ceny.</b> Navíc má ale každý jednu <b>⭐ speciální jednotku</b>, kterou nikdo jiný nemá!</div>' + CIVKEYS.map(k => civRadek(k, CIVS[k], CIVS[k].nema || [], druhy)).join("");
+    el.innerHTML = '<div style="padding:4px 0 8px;font-size:13.5px"><b>⚖️ Všechny národy jsou úplně stejné</b> – mají stejné jednotky i budovy, stejnou sílu, rychlost i ceny. Vybírej podle toho, kdo se ti nejvíc líbí!</div>' + CIVKEYS.map(k => civRadek(k, CIVS[k], CIVS[k].nema || [], druhy)).join("");
   };
 }
 function civRadek(k, c, nema, druhy){
@@ -55386,14 +55385,17 @@ Object.assign(JED, {
 Object.assign(DOHLED, {nindza:230, sprez:270, raketomet:270, gryf:290, lecivka:260, kolovka:210, vila:240});
 Object.assign(FILM.VAHY, {nindza:2, sprez:2, raketomet:3, gryf:3, lecivka:4, kolovka:2.5, vila:2.5});
 
+/* v160 – „ale vzdyt ty specialni jednotky jsem rikal ze je tam nechci": ve hře NEJSOU.
+   zap: false = nikdo je nevycvičí (hráč, kamarád ani bot) a nikde se o nich nepíše. Nezapínat, dokud si o to dítě neřekne. */
 const SPEC = {
+  zap: false,
   koho: {nindza:"cici", sprez:"pejsci", raketomet:"pandici", gryf:"clawsby", lecivka:"bobrici", kolovka:"bobrici", vila:"mysky"},
   kdeV: {nindza:"Kasárna", sprez:"Stáj", raketomet:"Dílna", gryf:"Hrad", lecivka:"Přístav", vila:"Kostel"},
   zima: false, vybuch: false, zv: null, poradi: 0, zlomek: 0,
   NARAZ: 72,          // jak blízko si nepřítel stínové kočky všimne
   /* který druh má bot cvičit do armády (léčivé lodě mají vlastní pravidla) */
-  botovi(si){ const c = civKey(si); for(const k in this.koho) if(this.koho[k] === c && !JED[k].leci) return k; return null; },
-  radek(civK){ let v = ""; for(const k in this.kdeV) if(this.koho[k] === civK) v = `<div style="margin:6px 0 0 51px;padding:5px 9px;border-radius:9px;border:1.5px solid #d9a92e;background:rgba(242,193,74,.2);font-size:12.5px">⭐ <b>${JED[k].ik} ${JED[k].jm}</b> (${this.kdeV[k]}) – ${JED[k].popis}</div>`; return v; },
+  botovi(si){ if(!this.zap) return null; const c = civKey(si); for(const k in this.koho) if(this.koho[k] === c && !JED[k].leci) return k; return null; },
+  radek(civK){ if(!this.zap) return ""; let v = ""; for(const k in this.kdeV) if(this.koho[k] === civK) v = `<div style="margin:6px 0 0 51px;padding:5px 9px;border-radius:9px;border:1.5px solid #d9a92e;background:rgba(242,193,74,.2);font-size:12.5px">⭐ <b>${JED[k].ik} ${JED[k].jm}</b> (${this.kdeV[k]}) – ${JED[k].popis}</div>`; return v; },
   spi(u){ return !!u.spiK || u.spi > G.cas; },
 
   /* ---------- 4× za vteřinu, u každého hráče ---------- */
@@ -55437,6 +55439,7 @@ const SPEC = {
 
   /* ---------- boti ---------- */
   bot(si, H, krok){
+    if(!this.zap) return;
     const c = civKey(si), k = c === "bobrici" ? (TEREN.jeVoda ? null : "kolovka") : this.botovi(si), z = ZAKL[si], O = OBTIZNOSTI[G.obt], B = G.budovy.filter(b => b.side === si && !b.mrtvy); if(!z || jeSvetovaMapa() && !B.some(b => b.kind === "radnice")) return;
     if(k){
       const dum = Object.keys(BUD).find(b => (BUD[b].cvici||[]).includes(k)), ma = B.find(b => b.kind === dum);
@@ -55462,7 +55465,7 @@ mnichKrok = function(m, dt){ vidimSkryte = true; try{ return mnichKrokPredSpec(m
 /* ---------- jen pro svůj národ ---------- */
 const maJednotkuPredSpec = maJednotku;
 maJednotku = function(side, kind){
-  const c = SPEC.koho[kind]; if(c && (c !== civKey(side) || kind === "lecivka" && !TEREN.jeVoda || kind === "kolovka" && TEREN.jeVoda)) return false;
+  const c = SPEC.koho[kind]; if(c && (!SPEC.zap || c !== civKey(side) || kind === "lecivka" && !TEREN.jeVoda || kind === "kolovka" && TEREN.jeVoda)) return false;
   return maJednotkuPredSpec(side, kind);
 };
 const statJPredSpec = statJ;
@@ -57205,7 +57208,7 @@ VERZE = "v145";
 /* v158 – FORMACE (p72), ROČNÍ OBDOBÍ s ledem na řekách (p73), VLASTNÍ MAPY s editorem (p74). */
 VERZE = "v158";
 /* v159 - SPECIALNI JEDNOTKY (p75 pravidla, p76 modely): kazdy narod ma jednu svoji. */
-VERZE = "v159";
+VERZE = "v160";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
