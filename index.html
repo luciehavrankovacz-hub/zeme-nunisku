@@ -37715,6 +37715,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🏳️ Kdo se vzdá, tomu padne král</b> – dřív zůstal stát, jako by se nic nestalo. Teď je vzdání opravdový konec a uvidíš ho i ve filmu<br>
     • <b>🔔 Do úkrytu!</b> – jedno kliknutí na zvonek (nebo klávesa U) a vesničané se schovají do radnice, hradu a věží. Druhé kliknutí je pustí zpátky k jejich práci<br>
     • <b>🤝 Počítač jako spojenec</b> – dej mu v lobby stejné číslo týmu a pak mu velíš tlačítkem: pošli posily, útoč se mnou, nebo hraj podle sebe<br>
     • <b>🛡️ Posily přesně tam, kam chceš</b> – klikni na 🤝, pak na Pošli posily a potom na místo na mapě nebo na minimapě. Spojenec tam pošle vojáky, a když je v cestě moře, připlují lodí<br>
@@ -57433,6 +57434,37 @@ body.spojMiri #hra,body.spojMiri #hra canvas{cursor:crosshair!important}
 body.mobil #listaTl>button{height:28px;font-size:12px;min-width:30px;padding:0 5px}`; document.head.appendChild(s); }
 
 /* ============================================================
+   111) KDO SE VZDÁ, TOMU PADNE KRÁL  (v165)
+   „kdyz hrajem v ruznych tymech vzdam se tak mi kral neumre"
+   Vzdání dřív jen potichu označilo hráče za poraženého a král stál dál.
+   Teď padne doopravdy: koruna se odkutálí, ostatní to vidí a je to i ve filmu.
+   ============================================================ */
+const VZDANI = {
+  proved(side){
+    const H = G.hraci[side]; if(!H || H.porazen || G.konec) return false;
+    H.porazen = true; H.vzdal = true;                                   // nejdřív prohra, ať se zpráva nenapíše dvakrát
+    if(side !== G.ja) zprava("🏳️ "+bezpecnyText(H.jm)+" se vzdal a jeho král padl!", jeNepritel(G.ja, side) ? "dobre" : "zle");
+    for(const k of G.jednotky.filter(j => j.side === side && j.kind === "kral" && !j.mrtvy)) zabij(k, null);
+    vyhodnotKonec(); return true;
+  }
+};
+const vzdatSePredKralem = vzdatSe;
+vzdatSe = function(){
+  if(G.konec || G.divak) return; G.vzdalSe = true;
+  if(SYNC.jsemKlient()) return vzdatSePredKralem();
+  VZDANI.proved(G.ja);
+};
+const provedCiziPredKralem = SYNC.provedCizi;
+SYNC.provedCizi = function(m){ if(m && m.cmd === "vzdatSe") VZDANI.proved(m.side); return provedCiziPredKralem.apply(this, arguments); };
+const prohraPredKralem = prohra;
+prohra = function(){
+  const r = prohraPredKralem.apply(this, arguments), t = document.getElementById("konecText");
+  if(G.vzdalSe && t) t.textContent = t.textContent.replace("Padl ti král!", "Vzdal ses, a tak tvůj král padl.").replace(/ Příště ho drž.*$/, " Příště to vyjde!"); return r;
+};
+const spustHruPredKralem = spustHru;
+spustHru = function(){ G.vzdalSe = false; return spustHruPredKralem.apply(this, arguments); };
+
+/* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
 
    H.zabil/H.zboril/H.ztracenoJednotek/H.ztracenoBudov se počítaly jen
@@ -58634,7 +58666,8 @@ VERZE = "v158";
 /* v162 – BOTI S MOZKEM (p79): hrají poctivě podle stejných pravidel jako člověk, útočí, až když se jim ukážeš. */
 /* v163 – DO ÚKRYTU, BOT SPOJENEC, BOTI NA ZEMĚKOULI (p80). */
 /* v164 – posily od bota na místo, na které hráč klikne (i přes moře). */
-VERZE = "v164";
+/* v165 – KDO SE VZDÁ, TOMU PADNE KRÁL (p81). */
+VERZE = "v165";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
