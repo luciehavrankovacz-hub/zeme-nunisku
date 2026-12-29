@@ -37715,6 +37715,9 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🔔 Do úkrytu!</b> – jedno kliknutí na zvonek (nebo klávesa U) a vesničané se schovají do radnice, hradu a věží. Druhé kliknutí je pustí zpátky k jejich práci<br>
+    • <b>🤝 Počítač jako spojenec</b> – dej mu v lobby stejné číslo týmu a pak mu velíš tlačítkem: braň mě, útoč se mnou, nebo hraj podle sebe<br>
+    • <b>🌍 Boti na Celé Zeměkouli</b> – nasednou na loď, vyberou si kus světa a postaví si tam domov<br>
     • <b>🧸 Ňuňísci jako doopravdy</b> – jsou huňatí, mají skleněné oči a vypadají podle fotek opravdových plyšáků. Koně, sloni, lodě, beranidlo, katapult i vůz jsou taky jako skuteční<br>
     • <b>🧠 Chytří a poctiví boti</b> – počítač už nic nedostává zadarmo: těží, staví a cvičí stejně jako ty. Zaútočí, až když mu ukážeš vojáka nebo mu někomu ublížíš. Průzkumník se nepočítá!<br>
     • <b>🎲 Každý bot je jiný</b> – jeden je hospodář, druhý má rád jízdu, lučištníky nebo slony. Koukají, co stavíš, a podle toho se rozhodují<br>
@@ -41137,13 +41140,23 @@ novyZdroj = function(e){
   if(!TEREN.pripraven || !TEREN.jeVoda) return novyZdrojPredMorem(e);
   /* Zdroje za vodou schováme (mrtvy=true je z pohledu výběru "není"),
      necháme původní funkci vybrat z těch dosažitelných a pak je vrátíme. */
-  const skryte = [];
-  for(const z of G.zdroje){
-    if(z.mrtvy) continue;
-    if(!cestaPoZemi(e.x, e.y, z.x, z.y, e)){ z.mrtvy = true; skryte.push(z); }
+  /* v163: nejdřív jen kolem sebe (na obří Zeměkouli je zdrojů 40 000 a zkoušet
+     cestu ke každému škubalo hrou). Dál se jde, až když blízko nic lepšího není –
+     vybere se tedy úplně stejně jako dřív. */
+  const puv = [e.cilE, e.pametZdroj, e.stav, e.tezar, e.uCile, e.slotId], typ = e.naklad ? e.naklad.typ : (e.pametZdroj ? e.pametZdroj.typ : null), OKRUH = 1300;
+  for(const okruh of [OKRUH, 1e9]){
+    const skryte = [];
+    for(const z of G.zdroje){
+      if(z.mrtvy) continue;
+      if(okruh < 1e9 && (Math.abs(z.x-e.x) > okruh || Math.abs(z.y-e.y) > okruh || dist2(e.x, e.y, z.x, z.y) > okruh)
+         || !stejnaPevnina(e.x, e.y, z.x, z.y) && !TEREN.led || !cestaPoZemi(e.x, e.y, z.x, z.y, e)){ z.mrtvy = true; skryte.push(z); }
+    }
+    let r; try{ r = novyZdrojPredMorem(e); }
+    finally{ for(const z of skryte) z.mrtvy = false; }
+    const c = e.stav === "tez" ? e.cilE : null;
+    if(okruh === 1e9 || c && c.druh === "zdroj" && (!typ || c.typ === typ) && dist(e, c)+Math.max(0, (c.tezaru||0)-1)*95 <= okruh) return r;
+    if(c && c.tezaru) c.tezaru--; [e.cilE, e.pametZdroj, e.stav, e.tezar, e.uCile, e.slotId] = puv; if(puv[0] && puv[0].tezaru != null && c) puv[0].tezaru++;
   }
-  try{ return novyZdrojPredMorem(e); }
-  finally{ for(const z of skryte) z.mrtvy = false; }
 };
 
 /* Odstrkávání: kdyby se někdo přece jen ocitl na špatném terénu (třeba ho
@@ -44246,7 +44259,7 @@ function botNamornictvo(si, H, krok){
         H.vyprava = null; H.prepravaCekej = 8;
         return;
       }
-      V.faze = "plavba"; V.cas = 0;
+      V.faze = "plavba"; V.cas = 0; V.limit = Math.max(90, 50+dist2(lod.x, lod.y, V.pristani.voda.x, V.pristani.voda.y)/96*2);   // v163: přes celý svět se pluje déle
       lod.stav = "vyloz";
       lod.cil = {x:V.pristani.voda.x, y:V.pristani.voda.y,
                  kamX:V.pristani.breh.x, kamY:V.pristani.breh.y};
@@ -44267,7 +44280,7 @@ function botNamornictvo(si, H, krok){
         u.vytazeni = true;
         if(cil.druh === "bod"){ u.stav = "jdi"; u.cil = {x:cil.x, y:cil.y}; } else { u.stav = "utok"; u.cilE = cil; }
       }
-    }else if(V.cas > 90){               // něco se zvrtlo, zkusíme to znovu
+    }else if(V.cas > (V.limit||90)){               // něco se zvrtlo, zkusíme to znovu
       V.faze = "naklada"; V.cas = 0; lod.stav = "stoj"; lod.cil = null;
     }
     return;
@@ -56715,9 +56728,9 @@ const MOZEK = {
     this.t += dt; if(this.t < .2 || G.konec) return; this.t = 0;
     G.hraci.forEach((H, si) => {
       if(!H.bot || H.porazen || !ZAKL[si]) return;
-      const s = this.svet()[si]; if(!s.B.length && jeSvetovaMapa()) return;                 // na Zeměkouli bot čeká u lodi jako dřív
-      const m = this.m(H); if(m.dE > G.cas+30) m.dE = m.dV = m.dA = G.cas;
+      const s = this.svet()[si]; const m = this.m(H); if(m.dE > G.cas+30) m.dE = m.dV = m.dA = G.cas;
       try{
+        if(jeSvetovaMapa() && !m.domov){ if(!(m.dO > G.cas)){ m.dO = G.cas+.6; OSADA.krok(si, H, m, s); } return; }        // v163: nejdřív dopluje na svůj kus světa (p80)
         if(G.cas >= m.dV){ m.dV = G.cas+.8; this.rozhled(si, H, m, s); }
         if(G.cas >= m.dA){ m.dA = G.cas+.6; this.armada(si, H, m, s, .6); }
         if(G.cas >= m.dE){ const U = this.um(); m.dE = G.cas+U.krok*(.85+Math.random()*.3); this.hospodar(si, H, m, s, U); }
@@ -56748,7 +56761,7 @@ const MOZEK = {
       if(!ukazal && !m.vi[i]) for(const b of S[i].B) if(sit[Math.min(ra-1, b.y/50|0)*sl+Math.min(sl-1, b.x/50|0)] & 1){ ukazal = b; break; }
       if(ukazal) this.poznal(si, m, i, ukazal);
       /* s jinými počítači se potká jeho zvěd; do sebe se pustí až po čase */
-      if(h.bot && !m.vi[i] && ZAKL[i] && this.znaMisto(si, ZAKL[i].x, ZAKL[i].y)){ if(!m.potkal[i]) m.potkal[i] = G.cas+200+Math.random()*260; else if(G.cas > m.potkal[i]) this.poznal(si, m, i, ZAKL[i]); }
+      if(h.bot && !m.vi[i] && ZAKL[i] && (!jeSvetovaMapa() || h.mozek && h.mozek.domov) && this.znaMisto(si, ZAKL[i].x, ZAKL[i].y)){ if(!m.potkal[i]) m.potkal[i] = G.cas+200+Math.random()*260; else if(G.cas > m.potkal[i]) this.poznal(si, m, i, ZAKL[i]); }
     });
     m.zle = m.zle.filter(q => G.cas-q.t < 45);
   },
@@ -56767,7 +56780,7 @@ const MOZEK = {
   hospodar(si, H, m, s, U){
     const P = this.POVAHY[m.povaha]||this.POVAHY.hospodar, R = H.res, W = [], z = ZAKL[si], k = x => s.k[x]||0, h = x => s.h[x]||0, N = s.ves.length;
     if(G.cas > m.chutKdy){ m.chutKdy = G.cas+200+Math.random()*200; for(const q in m.chut) m.chut[q] = (Math.random()-.5)*16; }     // časem dostane chuť na něco jiného
-    const znepr = Object.keys(m.vi).some(i => m.vi[i] && G.hraci[i] && !G.hraci[i].porazen && jeNepritel(si, +i)), valka = m.hrozba && m.hrozba.length > 0;
+    const znepr = !!m.prikaz || Object.keys(m.vi).some(i => m.vi[i] && G.hraci[i] && !G.hraci[i].porazen && jeNepritel(si, +i)), valka = m.hrozba && m.hrozba.length > 0;
     const limit = limitJednotek(), cilVes = Math.min(Math.round(U.ves*P.ves), Math.round(limit*.45)), pop = H.pop+s.frn, volno = H.popMax-pop;
     /* když má v klidu plné sklady, nenechá je ležet: zvětší armádu a postaví další domy */
     const bohaty = R.jidlo > 350 && R.drevo > 400 && R.zelezo > 250 && R.zlato > 300; if(bohaty) m.bohat = Math.min((m.bohat||0)+U.krok/9, U.max*.6);
@@ -56795,6 +56808,7 @@ const MOZEK = {
     if(!k("kostel") && N >= 11 && h("mlyn") && h("kasarna")) dum("kostel", 50);
     /* surovina v okolí došla → tržiště je najednou nejdůležitější (jinak by se zasekl) */
     const doslo = ["drevo", "zelezo", "zlato"].filter(q => (m.neni||{})[q] > G.cas);
+    m.hledej = doslo.length > 0 && !h("trziste") && (m.daleko||0) >= 2000;                       // v163: nic známého už není a nemá kde nakoupit → jdou hledat pěšky i do neznáma
     if(!k("trziste") && N >= 8 && (doslo.length || N >= 11)) dum("trziste", doslo.length ? 110 : 47);
     /* ostrov bez cesty k soupeřům → bude potřebovat přístav */
     if(!m.chcePristav && N >= 12 && h("kasarna") && TEREN.pripraven && TEREN.jeVoda){ let ven = null, po = 0; G.hraci.forEach((q, i) => { if(!jeNepritel(si, i) || q.porazen || !ZAKL[i]) return; if(this.dojde(z, ZAKL[i])) po = 1; else ven = ven||{x: ZAKL[i].x, y: ZAKL[i].y}; }); if(ven && !po) m.chcePristav = ven; }
@@ -56904,11 +56918,13 @@ const MOZEK = {
   /* ---------- kdo co dělá ---------- */
   prace(si, H, m, s, U){
     const V = s.ves, z = ZAKL[si], volni = [], dela = {jidlo:[], drevo:[], zelezo:[], zlato:[]}, nepr = (m.hrozba||[]).map(id => G.jednotky.find(u => u.id === id)).filter(u => u && !u.mrtvy);
+    /* v163: schovaní vylezou, až je kolem domu čisto */
+    for(const v of V) if(v.vUkrytu && !nepr.some(q => dist2(q.x, q.y, v.x, v.y) < 420)) UKRYT.ven(v);
     const skl = s.B.filter(b => b.hotova && (b.kind === "radnice" || b.kind === "hrad" || b.kind === "sklad" || b.kind === "mlyn"));
     for(const v of V){
-      if(v.naPalube || v.panika > 0) continue;
+      if(v.naPalube || v.doUkrytu || v.panika > 0) continue;
       /* před vojáky utíká k radnici nebo k věži */
-      if(U.um >= 1 && nepr.length){ const n = nepr.find(q => dist2(q.x, q.y, v.x, v.y) < 230); if(n){ const kam = nejbliz(s.B, v.x, v.y, b => b.hotova && (b.kind === "hrad" || b.kind === "vez" || b.kind === "radnice") && dist2(b.x, b.y, n.x, n.y) > 200)||z, a = v.id*2.4; v.stav = "jdi"; v.cil = {x: klam(kam.x+Math.cos(a)*95, 30, SVET_W-30), y: klam(kam.y+Math.sin(a)*95, 30, SVET_H-30)}; v.cilE = null; v.utika = G.cas+5; continue; } }
+      if(U.um >= 1 && nepr.length){ const n = nepr.find(q => dist2(q.x, q.y, v.x, v.y) < 230); if(n && UKRYT.jdi(v)) continue; if(n){ const kam = nejbliz(s.B, v.x, v.y, b => b.hotova && (b.kind === "hrad" || b.kind === "vez" || b.kind === "radnice") && dist2(b.x, b.y, n.x, n.y) > 200)||z, a = v.id*2.4; v.stav = "jdi"; v.cil = {x: klam(kam.x+Math.cos(a)*95, 30, SVET_W-30), y: klam(kam.y+Math.sin(a)*95, 30, SVET_H-30)}; v.cilE = null; v.utika = G.cas+5; continue; } }
       if(v.utika > G.cas) continue;
       if(v.stav === "stav" && v.cilE && !v.cilE.mrtvy) continue;
       const t = (v.stav === "tez" || v.stav === "vrat") && v.pametZdroj && v.pametZdroj.typ;
@@ -56934,7 +56950,7 @@ const MOZEK = {
       const t = nejvic(); if(!t || cil[t]-dela[t].length < 1) break; let od = null, n = 1; for(const q in dela) if(q !== t && dela[q].length-cil[q] > n){ n = dela[q].length-cil[q]; od = q; }
       if(!od) break; const v = dela[od].find(x => !x.naklad || x.naklad.ks < 3)||dela[od][0]; if(!this.zamestnej(si, m, s, v, t, skl)){ (m.neni = m.neni||{})[t] = G.cas+20; continue; } dela[od].splice(dela[od].indexOf(v), 1); dela[t].push(v);
     }
-    for(const v of volni) if(v.stav === "stoj" && !(v.lenoch > G.cas)){ v.lenoch = G.cas+6; const n = v.naklad; novyZdroj(v); if(v.stav === "stoj" && n && n.ks) v.naklad = n; }      // nic z toho, co by chtěl, není → vezme jakoukoli práci
+    if(skl.length) for(const v of volni) if(v.stav === "stoj" && !(v.lenoch > G.cas)){ v.lenoch = G.cas+6; const n = v.naklad; novyZdroj(v); if(v.stav === "stoj" && n && n.ks) v.naklad = n; }      // nic z toho, co by chtěl, není → vezme jakoukoli práci
     /* chodí někam daleko? postaví si tam sklad */
     m.dalekoOd = null; for(const t of ["drevo", "zelezo", "zlato"]){ const D = dela[t].filter(v => v.pametZdroj && !v.pametZdroj.mrtvy); if(D.length < 2) continue; let x = 0, y = 0; for(const v of D){ x += v.pametZdroj.x; y += v.pametZdroj.y; } const q = D[0].pametZdroj; x /= D.length; y /= D.length; const c = dist2(q.x, q.y, x, y) < 260 ? {x, y} : q; let d = 1e9; for(const b of s.B) if(b.kind === "radnice" || b.kind === "hrad" || b.kind === "sklad") d = Math.min(d, dist2(c.x, c.y, b.x, b.y)); if(d > 250){ m.dalekoOd = {x: c.x, y: c.y}; break; } }
   },
@@ -56943,7 +56959,7 @@ const MOZEK = {
     for(const q of G.zdroje){
       if(q.mrtvy || q.typ !== typ) continue; let d = 1e9; for(const b of sk){ const x = dist(q, b); if(x < d) d = x; }
       if(d > (m.daleko||1100)) continue; d = d*1.1+dist(v, q)*.4+(q.tezaru||0)*(typ === "drevo" ? 70 : 38); if(d >= nd) continue;
-      if(d > 1e9 || typ === "jidlo" && (q.tezaru||0) >= 6 || !this.znaMisto(si, q.x, q.y) || !this.dojde(v, q)) continue;
+      if(d > 1e9 || typ === "jidlo" && (q.tezaru||0) >= 6 || !m.hledej && !this.znaMisto(si, q.x, q.y) || !this.dojde(v, q)) continue;
       let zle = false; for(const x of m.zle) if(dist2(x.x, x.y, q.x, q.y) < 260) zle = true; if(zle) continue; nd = d; nej = q;
     }
     if(typ === "jidlo"){ const L = lidiNaPoli(); let p = null, pd = 1e9; for(const b of s.B) if(b.kind === "pole" && b.hotova && (L.get(b)||0) < POLE_LIDI){ const d = dist(v, b); if(d < pd){ pd = d; p = b; } } if(p && (!nej || pd*.4+60 < nd)) return dejNaPole(v, p); }
@@ -56995,7 +57011,7 @@ const MOZEK = {
     if(G.cas < m.dalsi || hroz.length || jeSvetovaMapa() && G.cas < MIR_ANTARKTIDA_DO) return;
     const L = Object.keys(m.vi).map(Number).filter(i => m.vi[i] && G.hraci[i] && !G.hraci[i].porazen && jeNepritel(si, i)); if(!L.length) return;
     /* na koho: kdo ho zlobí a kdo je blízko */
-    let kdo = L[0], nej = -1e9; for(const i of L){ const v = Math.min(3, (m.zlost[i]||0)*.03)-dist2(z.x, z.y, ZAKL[i].x, ZAKL[i].y)/1500+Math.random(); if(v > nej){ nej = v; kdo = i; } }
+    const svet = jeSvetovaMapa(), bydli = i => svet && m.kde[i] || ZAKL[i]; let kdo = L[0], nej = -1e9; for(const i of L){ const v = Math.min(3, (m.zlost[i]||0)*.03)-dist2(z.x, z.y, bydli(i).x, bydli(i).y)/1500+Math.random(); if(v > nej){ nej = v; kdo = i; } }
     const nechat = Math.max(1, Math.round(s.voj.length*P.doma)), jde = doma.filter(u => u.hp > u.maxHp*.5 && !u.ustup).sort((a, b) => dist2(a.x, a.y, z.x, z.y) < 900 === dist2(b.x, b.y, z.x, z.y) < 900 ? b.hp-a.hp : 0).slice(0, Math.max(0, doma.length-nechat));
     /* taktika podle toho, co má, co ví a co se mu minule povedlo */
     let sm = 0; for(const u of jde) sm += this.sila(u); let so = 0; const o = m.odhad[kdo]||{}; for(const k in o) if(JED[k] && !JED[k].nebojuje && !JED[k].stroj && k !== "vesnican" && k !== "kral") so += o[k]*Math.sqrt(JED[k].hp*JED[k].utok/JED[k].rychUtoku);
@@ -57009,7 +57025,8 @@ const MOZEK = {
     const parta = tak === "najezd" ? kone : jde.concat(s.stroj), c = this.vyberCil(si, m, kdo, z, tak, s.stroj.length);
     if(!c && !m.hledaOd){ m.hledaOd = G.cas; if(s.zved){ s.zved.zkouma = true; } }
     if(!c && s.zved && G.cas-m.hledaOd < 150){ m.dalsi = G.cas+8; return; }                 // ještě neví, kde bydlíš – nejdřív to zjistí zvěd
-    m.hledaOd = 0; const kam = c||(G.cas-((m.kde[kdo]||{}).t||-999) < 200 && dist2(m.kde[kdo].x, m.kde[kdo].y, z.x, z.y) > 700 ? m.kde[kdo] : ZAKL[kdo]);
+    m.hledaOd = 0; const kam = c||(G.cas-((m.kde[kdo]||{}).t||-999) < 200 && dist2(m.kde[kdo].x, m.kde[kdo].y, z.x, z.y) > 700 ? m.kde[kdo] : bydli(kdo));
+    if(svet && !c && !TEREN.sucho(kam.x, kam.y)){ m.dalsi = G.cas+40; return; }                 // viděl jen loď na moři, neví, kde bydlíš
     m.vyprava = {tak, kdo, cil: c ? c.id : 0, kam: {x: kam.x, y: kam.y}, id: parta.map(u => u.id), n0: parta.length, faze: "sraz", od: G.cas, ft: G.cas, zab: H.zabil||0, zbo: H.zboril||0, bok: (Math.random()-.5)*(U.um >= 2 ? 1.7 : .3)};
     for(const u of parta){ u.vytazeni = true; u.ustup = null; } H.tahnou = true;
   },
@@ -57032,7 +57049,7 @@ const MOZEK = {
   },
   vyprava(si, H, m, s, V, U, krok){
     const L = V.id.map(i => s.id.get(i)).filter(u => u && !u.mrtvy), z = ZAKL[si]; V.id = L.map(u => u.id);
-    if(!L.length || !G.hraci[V.kdo] || G.hraci[V.kdo].porazen || G.cas-V.od > (V.byli || V.more ? 900 : 420)){ this.domu(si, m, s, "konec"); return; }
+    if(!L.length || !G.hraci[V.kdo] || G.hraci[V.kdo].porazen || G.cas-V.od > (V.byli || V.more ? (jeSvetovaMapa() ? 2400 : 900) : 420)){ this.domu(si, m, s, "konec"); return; }
     let cil = V.cil && G.budovy.find(b => b.id === V.cil && !b.mrtvy); if(!cil && V.cil || !cil && V.faze !== "sraz"){ const st = V.stred||z; cil = this.vyberCil(si, m, V.kdo, st, V.tak, s.stroj.length); V.cil = cil ? cil.id : 0; if(cil) V.kam = {x: cil.x, y: cil.y}; }
     if(V.tak === "kral" && m.kral && m.kral.i === V.kdo && G.cas-m.kral.t < 60) V.kam = {x: m.kral.x, y: m.kral.y};
     /* přes moře vozí lodě (část 51) */
@@ -57102,6 +57119,264 @@ ubliz = function(cil, dmg, od){
 };
 const spustPredMozkem = spustHru;
 spustHru = function(){ MOZEK.S = null; MOZEK.svetCas = -9; MOZEK.t = 0; return spustPredMozkem.apply(this, arguments); };
+/* ============================================================
+   111) DO ÚKRYTU, BOT SPOJENEC A BOTI NA ZEMĚKOULI  (v163)
+   Dan vybral z nápadů 1, 3 a 5 („na to bude tlacitko"):
+     A) UKRYT – tlačítko 🔔 schová vesničany do radnice, hradu a věží,
+        druhé kliknutí je pustí zpátky k práci, kterou předtím dělali.
+     B) SPOJ  – tlačítko 🤝 (jen když máš v týmu počítač): „Braň mě",
+        „Útoč se mnou", „Hraj podle sebe". Bez rozkazu pomůže sám.
+     C) OSADA – na Celé Zeměkouli boti nasednou na loď, vyberou si kus
+        světa a postaví si tam domov. Nic nedostanou zadarmo.
+   Pravidla počítá jen hostitel, kamarád posílá rozkazy „ukryt" a „spojenec".
+   ============================================================ */
+
+/* ============ A) DO ÚKRYTU ============ */
+const UKRYT = {
+  MISTA: {radnice: 30, hrad: 30, vez: 8}, vevnitr: 0, chci: 0, hrozi: false,
+  /* kolik jich v domě je nebo tam zrovna běží */
+  plno(){ const M = new Map(); for(const u of G.jednotky) if(!u.mrtvy){ const b = u.vUkrytu || u.doUkrytu; if(b) M.set(b, (M.get(b)||0)+1); } return M; },
+  kam(u, M){ return nejbliz(G.budovy, u.x, u.y, b => b.side === u.side && b.hotova && !b.mrtvy && this.MISTA[b.kind] && (M.get(b)||0) < this.MISTA[b.kind] && MOZEK.dojde(u, b)); },
+  jdi(u, M){
+    if(u.mrtvy || u.kind !== "vesnican" || u.naPalube || u.doUkrytu) return false; M = M||this.plno(); const b = this.kam(u, M); if(!b) return false;
+    if(!u.ukPrace) u.ukPrace = {stav: u.stav, z: u.pametZdroj||null, b: u.stav === "stav" ? u.cilE : null, tezar: !!u.tezar};
+    this.bez(u, b); M.set(b, (M.get(b)||0)+1); return true;
+  },
+  bez(u, b){ const p = slotBod(u, b, u.r+b.r+10); u.doUkrytu = b; u.ukX = p.x; u.ukY = p.y; u.ukOd = G.cas; u.stav = "jdi"; u.cil = {x: p.x, y: p.y}; u.cilE = u.hlidka = u.hlavniCil = null; u.panika = 0; u.ustup = null; },
+  dovnitr(u, b){
+    u.doUkrytu = null; u.vUkrytu = b; u.naPalube = b; u.stav = "stoj"; u.cil = u.cilE = null; u.x = b.x; u.y = b.y; u.chodi = u.kotva = false; this.vevnitr++;
+    if(u.el) u.el.style.display = "none"; G.sel = G.sel.filter(s => s !== u);
+    for(const o of G.jednotky) if(o.cilE === u || o.hlavniCil === u){ if(o.hlavniCil === u) o.hlavniCil = null; if(o.cilE === u){ o.cilE = null; if(o.stav === "utok") o.stav = "stoj"; } }      // kdo ho honil, toho ztratil z očí
+  },
+  ven(u){
+    const b = u.vUkrytu, P = u.ukPrace; u.doUkrytu = u.vUkrytu = u.ukPrace = null; if(!b && !P) return false;
+    if(b){
+      u.naPalube = null; this.vevnitr = Math.max(0, this.vevnitr-1); const a = u.id*2.4; let x = b.x+Math.cos(a)*(b.r+u.r+14), y = b.y+Math.sin(a)*(b.r+u.r+14); if(TEREN.pripraven && !TEREN.smiTam(u, x, y)){ const s = sousUBodu(x, y, 300); if(s){ x = s.x; y = s.y; } }
+      u.x = klam(x, 20, SVET_W-20); u.y = klam(y, 20, SVET_H-20); if(u.el) u.el.style.display = ""; u.mimo = false;
+    }
+    u.stav = "stoj"; u.cil = u.cilE = null; u.slotId = u.slotBId = u.slotSId = null; u.uCile = false;
+    if(P){
+      const z = P.z && !P.z.mrtvy ? P.z : null; u.tezar = P.tezar; if(z) u.pametZdroj = z;
+      if(P.b && !P.b.mrtvy && (!P.b.hotova || P.b.hp < P.b.maxHp)){ u.stav = "stav"; u.cilE = P.b; }
+      else if(P.stav === "tez" || P.stav === "vrat"){ if(u.naklad && u.naklad.ks > 0){ u.stav = "vrat"; u.vratCas = 0; u.skladE = null; } else if(z){ u.stav = "tez"; u.cilE = z; } else novyZdroj(u); }
+    }
+    return true;
+  },
+  /* rozkaz od člověka: 1 = schovat, 0 = pustit */
+  rozkaz(side, dovnitr){
+    const L = G.jednotky.filter(u => u.side === side && u.kind === "vesnican" && !u.mrtvy); let n = 0, ne = 0;
+    if(dovnitr){
+      const M = this.plno(); for(const u of L){ if(u.naPalube || u.doUkrytu) continue; if(this.jdi(u, M)) n++; else ne++; }
+      if(n) ROZ.rekni(side, "🔔 "+sklon(n, "Vesničan běží", "Vesničané běží", "Vesničanů běží")+" do úkrytu: "+n+(ne ? " · na "+ne+" už nezbylo místo" : ""), ne ? "zle" : "dobre");
+      else ROZ.rekni(side, ne ? "🔔 Není kam se schovat! Potřebuješ radnici, hrad nebo věž s volným místem." : "🔔 Nemáš žádné vesničany venku.", "zle");
+    }else{ for(const u of L) if((u.vUkrytu || u.doUkrytu) && this.ven(u)) n++; if(n) ROZ.rekni(side, "🚪 Všichni ven a zpátky do práce! ("+n+")", "dobre"); }
+    return n;
+  },
+  /* každý krok za jednoho vesničana; true = dál už ho nikdo neřeší */
+  krok(u){
+    const v = u.vUkrytu; if(v){ if(!v.mrtvy){ u.x = v.x; u.y = v.y; u.naPalube = v; return true; } const P = u.ukPrace; this.ven(u); u.ukPrace = P; if(!this.jdi(u)) u.ukPrace = null; return false; }       // dům spadl → utíkají do dalšího
+    const b = u.doUkrytu; if(u.stav === "stav" || u.stav === "tez" || u.stav === "nalod" || u.stav === "opravJed" || u.naPalube){ u.doUkrytu = u.ukPrace = null; return false; }                          // hráč mu mezitím dal jinou práci
+    if(b.mrtvy){ u.doUkrytu = null; if(!this.jdi(u)) this.ven(u); return false; }
+    if(dist(u, b) <= u.r+b.r+30){ this.dovnitr(u, b); return true; }
+    u.panika = 0; if(u.stav !== "jdi" || !u.cil || Math.abs(u.cil.x-u.ukX)+Math.abs(u.cil.y-u.ukY) > 1){ if(G.cas-u.ukOd > 60){ this.ven(u); return false; } const t = u.ukOd; this.bez(u, b); u.ukOd = t; }
+    return false;
+  },
+  /* moji schovaní – funguje i u kamaráda, který vidí jen „sedí uvnitř" */
+  moji(){ let n = 0; const B = G.budovy.filter(b => jeMuj(b.side) && this.MISTA[b.kind]); for(const u of G.jednotky) if(u.naPalube && u.kind === "vesnican" && !u.mrtvy && jeMuj(u.side) && (u.vUkrytu || !u.naPalube.druh && B.some(b => Math.abs(b.x-u.x)+Math.abs(b.y-u.y) < 8))) n++; return n; },
+  uvnitr(b){ let n = 0; for(const u of G.jednotky) if(u.naPalube && u.kind === "vesnican" && u.side === b.side && !u.mrtvy && (u.vUkrytu ? u.vUkrytu === b : !u.naPalube.druh && Math.abs(b.x-u.x)+Math.abs(b.y-u.y) < 8)) n++; return n; },
+  bezi(){ return SYNC.jsemKlient() ? performance.now() < this.chci : G.jednotky.some(u => u.doUkrytu && jeMuj(u.side) && !u.mrtvy); },
+  klik(){
+    zvuk("klik"); const ven = this.moji() > 0 || this.bezi(), na = ven ? 0 : 1;
+    if(SYNC.jsemKlient()){ NET.posli({typ: "cmd", cmd: "ukryt", side: G.ja, na}); this.chci = na ? performance.now()+12000 : 0; } else this.rozkaz(G.ja, na);
+    LISTA.krok();
+  },
+  /* jsou nepřátelé, které vidím, u mých vesničanů nebo domů? */
+  hlidej(){
+    const N = []; for(const u of G.jednotky) if(!u.mrtvy && !u.mlhaSkryt && !u.naPalube && jeNepritel(G.ja, u.side) && JED[u.kind].utok > 0 && !JED[u.kind].nebojuje && u.kind !== "vesnican" && u.kind !== "kral") N.push(u);
+    if(!N.length) return false; const k = Math.max(1, Math.ceil(N.length/12)); for(let i = 0; i < N.length; i += k) if(nejbliz(G.ents, N[i].x, N[i].y, v => v.kind === "vesnican" && jeMuj(v.side) && !v.naPalube, 380)) return true; return false;
+  }
+};
+const updJednotkuPredUkrytem = updJednotku;
+updJednotku = function(e, dt){ if((e.vUkrytu || e.doUkrytu) && !e.mrtvy && UKRYT.krok(e)) return; return updJednotkuPredUkrytem.apply(this, arguments); };
+/* kdo je schovaný, toho nikdo nevidí ani nezraní */
+const nejblizPredUkrytem = nejbliz;
+nejbliz = function(pole, x, y, filtr, maxD){ return UKRYT.vevnitr ? nejblizPredUkrytem(pole, x, y, e => !e.vUkrytu && (!filtr || filtr(e)), maxD) : nejblizPredUkrytem(pole, x, y, filtr, maxD); };
+const ublizPredUkrytem = ubliz;
+ubliz = function(cil){ if(cil && cil.vUkrytu && !cil.vUkrytu.mrtvy) return; return ublizPredUkrytem.apply(this, arguments); };
+const rozkazPredUkrytem = rozkaz;
+rozkaz = function(){ if(!SYNC.jsemKlient()) for(const u of G.sel) if(u.doUkrytu) u.doUkrytu = u.ukPrace = null; return rozkazPredUkrytem.apply(this, arguments); };
+
+/* ============ B) BOT SPOJENEC ============ */
+const SPOJ = {
+  posl: null, H: new Map(),
+  boti(side){ const o = []; G.hraci.forEach((h, i) => { if(h.bot && !h.porazen && i !== side && G.hraci[side] && h.tym === G.hraci[side].tym) o.push(i); }); return o; },
+  domov(i){ return nejbliz(G.budovy, ZAKL[i].x, ZAKL[i].y, b => b.side === i && b.hotova && (b.kind === "radnice" || b.kind === "hrad")) || G.jednotky.find(u => u.side === i && u.kind === "kral" && !u.mrtvy) || ZAKL[i]; },
+  vojsko(i){ return G.jednotky.filter(u => u.side === i && !u.mrtvy && !u.naPalube && (ARMADA.voj(u) || u.kind === "hrdina")); },
+  /* nepřátelé u domů a krále toho, komu se pomáhá (spočítá se jednou za vteřinu) */
+  hrozba(i){
+    const c = this.H.get(i); if(c && G.cas >= c.t && G.cas-c.t < 1) return c.L; const L = [];
+    for(const e of G.jednotky) if(!e.mrtvy && !e.naPalube && !e.skryt && e.kind !== "pruzkumnik" && e.kind !== "vesnican" && jeNepritel(i, e.side) && JED[e.kind].utok > 0 && nejbliz(G.ents, e.x, e.y, b => b.side === i && (b.druh === "budova" || b.kind === "kral"), 430)) L.push(e);
+    this.H.set(i, {t: G.cas, L}); return L;
+  },
+  rekni(side, H, t, typ){ if(jeMuj(side)) zprava("🤝 <b>"+bezpecnyText(H.jm)+"</b>: "+t, typ); else ROZ.rekni(side, "🤝 "+H.jm+": "+t, typ); },
+  klik(co){ zvuk("klik"); this.posl = co; LISTA.zavri(); if(SYNC.jsemKlient()) NET.posli({typ: "cmd", cmd: "spojenec", side: G.ja, co}); else this.rozkaz(G.ja, co); LISTA.krok(); },
+  rozkaz(side, co){
+    const B = this.boti(side); if(!B.length || !["bran", "utoc", "sam"].includes(co)) return false;
+    for(const i of B){
+      const H = G.hraci[i], m = MOZEK.m(H), V = m.vyprava, n = this.vojsko(i).length, d = this.domov(i), mujd = this.domov(side), sucho = MOZEK.dojde(d, mujd); let t;
+      if(co === "sam"){ m.prikaz = null; t = "👍 Dobře, hraju podle sebe."; }
+      else if(jeSvetovaMapa() && !m.domov) t = "⛵ Teprve pluju, nejdřív si musím postavit domov!";
+      else if(V && V.more){ m.prikaz = sucho ? {co, od: side, t: G.cas} : null; t = "⛵ Moje armáda je zrovna na moři, pomůžu hned potom."; }
+      else if(co === "bran"){ if(sucho){ m.prikaz = {co, od: side, t: G.cas}; t = n ? "🛡️ Už k tobě běžím! Vojáků: "+n : "🛡️ Ještě nemám vojáky, ale hned nějaké vycvičím!"; } else t = "🌊 Mezi námi je moře, pěšky k tobě nedojdu."; }
+      else if(sucho){ m.prikaz = {co, od: side, t: G.cas}; t = n ? "⚔️ Jdu s tebou! Kam půjde tvoje armáda, tam půjde i moje. Vojáků: "+n : "⚔️ Ještě nemám vojáky, ale hned nějaké vycvičím!"; }
+      else{      /* přes moře: zaútočí po svém na toho, koho náš tým zná */
+        let zna = 0; G.hraci.forEach((h, q) => { if(h.porazen || !jeNepritel(i, q)) return; const b = MOZEK.znameBudovy(i, q)[0]; if(b || m.vi[q]){ zna = 1; MOZEK.poznal(i, m, q, b); } }); if(zna) m.dalsi = G.cas; t = zna ? "🌊 Je mezi námi moře, tak na ně popluju sám!" : "🌊 Je mezi námi moře a ještě nevím, kde nepřátelé bydlí.";
+      }
+      if(m.prikaz && V && !V.more){ m.vyprava = null; H.tahnou = false; for(const u of MOZEK.svet()[i].voj) u.vytazeni = false; }
+      this.rekni(side, H, t, /^🌊/u.test(t) ? "zle" : "dobre");
+    }
+    return true;
+  },
+  /* kde je velitelova armáda: největší parta, nejradši ta, co bojuje nebo je venku */
+  fronta(m, side){
+    const L = this.vojsko(side); if(!L.length) return null; const d = this.domov(side), k = Math.max(1, Math.ceil(L.length/20)); let nej = null, nv = -1;
+    for(let i = 0; i < L.length; i += k){ const u = L[i], P = L.filter(q => dist2(q.x, q.y, u.x, u.y) < 340), v = P.length*(dist(u, d) > 800 ? 1.5 : 1)+P.filter(q => q.stav === "utok").length+(m.fr && dist2(m.fr.x, m.fr.y, u.x, u.y) < 420 ? 3 : 0); if(v > nv){ nv = v; nej = P; } }
+    let x = 0, y = 0, cil = null; for(const u of nej){ x += u.x; y += u.y; if(!cil && u.stav === "utok" && u.cilE && !u.cilE.mrtvy && jeNepritel(side, u.cilE.side)) cil = u.cilE; } return {x: x/nej.length, y: y/nej.length, cil, n: nej.length};
+  },
+  /* vrátí true, když armádu bota teď vede spojenec */
+  vede(si, H, m, s){
+    let p = m.prikaz; if(p && (!G.hraci[p.od] || G.hraci[p.od].porazen || jeNepritel(si, p.od))) p = m.prikaz = null;
+    if(m.hrozba && m.hrozba.length || m.vyprava) return false;                  // napřed brání vlastní domov; rozjetou výpravu dokončí
+    const U = MOZEK.um(), sam = !p; let od = p && p.od;
+    if(sam){ if(U.um < 1) return false; od = -1; let n = 0; G.hraci.forEach((h, i) => { if(i === si || h.porazen || h.tym !== H.tym) return; const q = this.hrozba(i).length; if(q > n && MOZEK.dojde(ZAKL[si], this.domov(i))){ n = q; od = i; } }); if(od < 0){ if(m.pomaha){ m.pomaha = 0; m.srovnat = 0; } return false; } if(!m.pomaha){ m.pomaha = 1; m.srovnat = 0; if(!(m.hlasil > G.cas)){ m.hlasil = G.cas+90; if(!G.hraci[od].bot) this.rekni(od, H, "🛡️ Vidím, že tě napadli. Běžím na pomoc!", "dobre"); } } }
+    for(const u of s.voj) u.armadni = true; const vse = s.voj.filter(u => !u.naPalube), doma = Math.round(vse.length*(sam ? .35 : .12)), d = this.domov(od);
+    const L = vse.sort((a, b) => b.id-a.id).slice(doma).filter(u => MOZEK.dojde(u, d)), N = this.hrozba(od), F = p && p.co === "utoc" ? this.fronta(m, od) : null; m.fr = F; if(!L.length) return true;
+    const cil = u => { let c = null, q = 1e9; for(const h of N){ if(!smiUtocit(u, h) || !MOZEK.dojde(u, h)) continue; let w = dist(u, h); if(u.kind === "kopijnik" && (h.kind === "jezdec" || h.kind === "slon")) w *= .55; if(w < q){ q = w; c = h; } } return c; };
+    if(N.length && (!F || dist2(F.x, F.y, d.x, d.y) < 900)){ for(const u of L){ if(u.stav === "utok" && u.cilE && !u.cilE.mrtvy && dist(u, u.cilE) < 330) continue; const c = cil(u); if(c) MOZEK.utok(u, c); } return true; }
+    if(F){
+      const c = F.cil || nejbliz(G.ents, F.x, F.y, b => b.druh === "budova" && jeNepritel(si, b.side), 430), V = {kam: {x: F.x, y: F.y}}; let boj = !!c || !!nejbliz(G.ents, F.x, F.y, o => o.druh === "jednotka" && jeNepritel(si, o.side) && !o.naPalube && o.kind !== "pruzkumnik", 380);
+      const jdou = L.concat(s.stroj); if(boj){ for(const u of jdou) if(dist2(u.x, u.y, F.x, F.y) < 620 || u.stav !== "jdi") dist2(u.x, u.y, F.x, F.y) < 620 ? MOZEK.bojuj(u, c, U, V) : MOZEK.jdi(u, F.x+(u.id%7-3)*28, F.y+(u.id%5-2)*28); return true; }
+      return this.pochod(si, m, jdou, F, d, 1.4);
+    }
+    let fx = SVET_W/2-d.x, fy = SVET_H/2-d.y, ft = -1; for(const i in m.kde) if(m.kde[i].t > ft){ ft = m.kde[i].t; fx = m.kde[i].x-d.x; fy = m.kde[i].y-d.y; } const fd = Math.hypot(fx, fy)||1, f = {x: fx/fd, y: fy/fd}, kam = {x: klam(d.x+f.x*300, 60, SVET_W-60), y: klam(d.y+f.y*300, 60, SVET_H-60)}; if(!MOZEK.dojde(d, kam) || TEREN.pripraven && !TEREN.sucho(kam.x, kam.y)){ const q = sousUBodu(d.x, d.y+(d.r||30)+80, 300)||d; kam.x = q.x; kam.y = q.y; } return this.pochod(si, m, L, kam, d, 4);
+  },
+  /* v řadách kousek vedle velitelovy armády */
+  pochod(si, m, L, F, d, po){
+    if(m.srovnat > G.cas) return true; m.srovnat = G.cas+po; let x = F.x-d.x, y = F.y-d.y, q = Math.hypot(x, y); if(q < 40){ x = SVET_W/2-d.x; y = SVET_H/2-d.y; q = Math.hypot(x, y)||1; } const f = {x: x/q, y: y/q};
+    let c = {x: F.x, y: F.y}; if(po < 3) for(const s of [170, -170]){ const w = {x: klam(F.x-f.y*s, 60, SVET_W-60), y: klam(F.y+f.x*s, 60, SVET_H-60)}; if(MOZEK.dojde(F, w) && (!TEREN.pripraven || TEREN.sucho(w.x, w.y))){ c = w; break; } }
+    for(const [u, a, b] of MOZEK.rady(L.filter(u => !u.ustup && !(u.stav === "utok" && u.cilE && !u.cilE.mrtvy && dist(u, u.cilE) < 260)), c, f)) if(dist2(u.x, u.y, a, b) > 70 && (u.stav !== "jdi" || !u.cil || dist2(u.cil.x, u.cil.y, a, b) > 60)) MOZEK.jdi(u, a, b);
+    return true;
+  }
+};
+const armadaPredSpojencem = MOZEK.armada;
+MOZEK.armada = function(si, H, m, s){ if(SPOJ.vede(si, H, m, s)){ H.tahnou = false; return; } return armadaPredSpojencem.apply(this, arguments); };
+
+/* ============ C) BOTI NA CELÉ ZEMĚKOULI ============ */
+const OSADA = {
+  mista: null,
+  /* pěkná místa u moře na celém světě: dost lesa, zlata i železa a kolem dokola souš */
+  najdiMista(){
+    const B = 420, sl = Math.ceil(SVET_W/B), ra = Math.ceil(SVET_H/B), K = {drevo: new Uint16Array(sl*ra), zlato: new Uint16Array(sl*ra), zelezo: new Uint16Array(sl*ra), jidlo: new Uint16Array(sl*ra)}, o = [];
+    for(const z of G.zdroje) if(!z.mrtvy && K[z.typ]) K[z.typ][(z.y/B|0)*sl+(z.x/B|0)]++;
+    const kolem = (t, i, j) => { let n = 0; for(let b = -2; b <= 2; b++) for(let a = -2; a <= 2; a++) if(i+a >= 0 && i+a < sl && j+b >= 0 && j+b < ra) n += K[t][(j+b)*sl+i+a]; return n; };
+    for(let j = 1; j < ra-1; j++) for(let i = 1; i < sl-1; i++){
+      const x = (i+.5)*B, y = (j+.5)*B; if(y > SVET_H*.86 || !TEREN.sucho(x, y)) continue; let s = 0, m = 0; for(let a = 0; a < 12; a++){ const c = Math.cos(a*.5236), d = Math.sin(a*.5236); if(TEREN.sucho(x+c*330, y+d*330)) s++; if(TEREN.voda(x+c*620, y+d*620) || TEREN.voda(x+c*900, y+d*900)) m++; }
+      if(s < 9 || m < 1) continue; const v = {}; for(const t in K) v[t] = kolem(t, i, j); if(v.drevo < 45 || v.zlato < 7 || v.zelezo < 6) continue;
+      o.push({x, y, v: Math.min(v.drevo, 120)*.16+Math.min(v.zlato, 18)*1.2+Math.min(v.zelezo, 16)+Math.min(v.jidlo, 8)*1.5+s*2});
+    }
+    return this.mista = o;
+  },
+  vyber(si, m, z){
+    const L = this.mista||this.najdiMista(), ja = G.hraci[si], cizi = [], nasi = [];
+    G.hraci.forEach((h, i) => { if(i === si) return; const b = G.budovy.find(q => q.side === i && !q.mrtvy), k = b || h.mozek && (h.mozek.domov || h.mozek.osada && h.mozek.osada.kam); if(k) (h.tym === ja.tym ? nasi : cizi).push(k); });
+    let nej = null, nv = -1e9; for(const q of L){
+      if((m.nechce||[]).some(n => dist2(n.x, n.y, q.x, q.y) < 700)) continue; let v = q.v+Math.random()*26-dist2(q.x, q.y, z.x, z.y)/420;
+      for(const c of cizi){ const d = dist2(c.x, c.y, q.x, q.y); if(d < 3200) v -= (3200-d)/40; } for(const c of nasi){ const d = dist2(c.x, c.y, q.x, q.y); v += d < 1100 ? -60 : d < 2400 ? (stejnaPevnina(c.x, c.y, q.x, q.y) ? 70 : 0) : 0; }
+      if(v > nv){ nv = v; nej = q; }
+    }
+    return nej;
+  },
+  usad(si, H, m, s, p){
+    m.domov = {x: p.x, y: p.y}; m.osada = null; ZAKL[si] = {x: p.x, y: p.y}; m.sraz = null; m.dE = m.dV = m.dA = G.cas;
+    if(s.kral && !s.kral.naPalube){ s.kral.straz = {x: klam(p.x-60, 40, SVET_W-40), y: klam(p.y+90, 40, SVET_H-40)}; if(TEREN.sucho(s.kral.straz.x, s.kral.straz.y)) MOZEK.jdi(s.kral, s.kral.straz.x, s.kral.straz.y); else s.kral.straz = {x: s.kral.x, y: s.kral.y}; }
+    if(s.zved && !s.zved.naPalube) s.zved.zkouma = true;
+  },
+  krok(si, H, m, s){
+    if(s.B.length){ const b = s.B.find(q => q.kind === "radnice")||s.B[0]; this.usad(si, H, m, s, b); return; }        // hraje za kamaráda, který už někde bydlí
+    const L = [...s.id.values()].filter(u => !JED[u.kind].lod && !u.mrtvy), lod = s.lod.find(jePrevoz), kr = s.kral, stary = {x: ANTARKTIDA_POZICE[si].x*SVET_W, y: ANTARKTIDA_POZICE[si].y*SVET_H}; if(!L.length || !kr) return;
+    if(!kr.naPalube && !stejnaPevnina(kr.x, kr.y, stary.x, stary.y) && oblastZeme(kr.x, kr.y)){ this.usad(si, H, m, s, m.osada && m.osada.kam && stejnaPevnina(kr.x, kr.y, m.osada.kam.x, m.osada.kam.y) ? m.osada.kam : kr); return; }
+    if(!lod){ this.usad(si, H, m, s, kr); return; }
+    const O = m.osada = m.osada||{f: 0, od: G.cas+.5+Math.random()*4, pokus: 0};
+    if(O.f === 0){
+      if(s.zved) s.zved.zkouma = false; if(G.cas < O.od) return;
+      /* spojenec počká, kde se usadí kamarád ze stejného týmu, a připluje k němu */
+      const clovek = G.hraci.findIndex((h, i) => i !== si && !h.bot && !h.porazen && h.tym === H.tym); if(clovek >= 0 && G.cas < 210 && !G.budovy.some(b => b.side === clovek && !b.mrtvy)) return;
+      const kam = this.vyber(si, m, kr); if(!kam || O.pokus++ > 6){ this.usad(si, H, m, s, kr); return; }
+      const n = vodaUBrehu(kr.naPalube ? stary.x : kr.x, kr.naPalube ? stary.y : kr.y, kam, 1800, .2), p = n && vodaUBrehu(kam.x, kam.y, n.voda, 1300, .1);
+      if(!p || !stejnaVoda(n.voda.x, n.voda.y, p.voda.x, p.voda.y) || !stejnaVoda(lod.x, lod.y, n.voda.x, n.voda.y)){ (m.nechce = m.nechce||[]).push({x: kam.x, y: kam.y}); return; }
+      O.kam = {x: kam.x, y: kam.y}; O.n = n; O.p = p; O.f = 1; O.od = G.cas; return;
+    }
+    const v = L.filter(u => u.naPalube === lod);
+    if(O.f === 1){
+      if(dist2(lod.x, lod.y, O.n.voda.x, O.n.voda.y) > 70){ if(lod.stav !== "jdi"){ lod.stav = "jdi"; lod.cil = {x: O.n.voda.x, y: O.n.voda.y}; lod.cilE = null; } }
+      for(const u of L){ if(u.naPalube) continue; if(dist2(u.x, u.y, lod.x, lod.y) < (G.cas-O.od > 45 ? 260 : 135) && dist2(u.x, u.y, O.n.breh.x, O.n.breh.y) < (G.cas-O.od > 45 ? 260 : 100) && nalod(u, lod)) continue; if(u.stav !== "nalod" || u.cilE !== lod){ u.stav = "nalod"; u.cilE = lod; u.zkouma = false; } }
+      const vsichni = v.length === L.length; if(!(vsichni || G.cas-O.od > 80 && v.includes(kr) && v.some(u => u.kind === "vesnican"))){ if(G.cas-O.od > 170){ O.f = 0; O.od = G.cas; } return; }
+      O.f = 2; O.od = G.cas; O.max = 60+dist2(lod.x, lod.y, O.p.voda.x, O.p.voda.y)/96*2.2; lod.stav = "vyloz"; lod.cilE = null; lod.cil = {x: O.p.voda.x, y: O.p.voda.y, kamX: O.p.breh.x, kamY: O.p.breh.y}; lod.trasa = lod.trasaCil = null; return;
+    }
+    /* plavba: vylodění obstará loď sama; kdyby se zasekla, dostane rozkaz znovu */
+    if(v.length && (lod.stav !== "vyloz" || G.cas-O.od > O.max)){ if(O.znovu > 2){ (m.nechce = m.nechce||[]).push(O.kam); const s2 = this.vyber(si, m, lod), p = s2 && vodaUBrehu(s2.x, s2.y, lod, 1300, .1); if(p && stejnaVoda(lod.x, lod.y, p.voda.x, p.voda.y)){ O.kam = {x: s2.x, y: s2.y}; O.p = p; O.znovu = 0; } } O.znovu = (O.znovu||0)+1; O.od = G.cas; lod.stav = "vyloz"; lod.cil = {x: O.p.voda.x, y: O.p.voda.y, kamX: O.p.breh.x, kamY: O.p.breh.y}; lod.trasa = lod.trasaCil = null; }
+  }
+};
+const obnovSvetPredOsadou = obnovSvet;
+obnovSvet = function(){ const r = obnovSvetPredOsadou.apply(this, arguments); UKRYT.vevnitr = G.jednotky.filter(u => u.vUkrytu).length; OSADA.mista = null; SPOJ.H.clear(); G.hraci.forEach((h, i) => { if(h.mozek && h.mozek.domov) ZAKL[i] = {x: h.mozek.domov.x, y: h.mozek.domov.y}; }); return r; };
+const spustPredUkrytem = spustHru;
+spustHru = function(){ UKRYT.vevnitr = 0; UKRYT.chci = 0; SPOJ.posl = null; SPOJ.H.clear(); OSADA.mista = null; LISTA.zavri(); const r = spustPredUkrytem.apply(this, arguments);
+  if(jeSvetovaMapa() && !SYNC.jsemKlient() && G.hraci.some(h => h.bot)){ oblastZeme(9, 9); OSADA.najdiMista(); }        // ještě při načítání, ať to pak ve hře neškubne
+  return r; };
+
+/* rozkazy od kamarádů */
+const provedCiziPredUkrytem = SYNC.provedCizi;
+SYNC.provedCizi = function(m){
+  if(m && (m.cmd === "ukryt" || m.cmd === "spojenec")){ const H = G.hraci[m.side]; if(H && !H.bot && !H.porazen && !G.konec) m.cmd === "ukryt" ? UKRYT.rozkaz(m.side, m.na ? 1 : 0) : SPOJ.rozkaz(m.side, m.co); return; }
+  if(m && Array.isArray(m.ids) && m.cmd === "rozkaz"){ const S = new Set(m.ids); for(const u of G.jednotky) if(u.doUkrytu && u.side === m.side && S.has(u.id)) u.doUkrytu = u.ukPrace = null; }
+  return provedCiziPredUkrytem.apply(this, arguments);
+};
+
+/* ---------- dvě malá tlačítka pod okénkem s vesničany (zprávy je nesmí zakrýt) ---------- */
+const LISTA = {
+  el: null, otevreno: false,
+  udelej(){
+    const d = this.el = document.createElement("div"); d.id = "listaTl"; d.innerHTML = '<button id="zvonTl"><span>🔔</span><i></i></button><button id="spojTl"><span>🤝</span><i></i></button><div id="spojMenu"></div>'; document.getElementById("hra").appendChild(d);
+    this.z = d.children[0]; this.s = d.children[1]; this.m = d.children[2]; this.z.onclick = () => UKRYT.klik(); this.s.onclick = () => { zvuk("klik"); this.otevreno = !this.otevreno; this.krok(); };
+    for(const [co, ik, t, p] of [["bran", "🛡️", "Braň mě", "pošle vojáky k tvé základně"], ["utoc", "⚔️", "Útoč se mnou", "půjde tam, kam tvoje armáda"], ["sam", "🧠", "Hraj podle sebe", "když tě napadnou, stejně přiběhne"]]){ const b = document.createElement("button"); b.dataset.co = co; b.innerHTML = "<span>"+ik+"</span><div><b>"+t+"</b><small>"+p+"</small></div>"; b.onclick = () => SPOJ.klik(co); this.m.appendChild(b); }
+  },
+  zavri(){ this.otevreno = false; if(this.m) this.m.style.display = "none"; },
+  txt(b, ik, t, tip, tr){ if(b.children[0].textContent !== ik) b.children[0].textContent = ik; if(b.children[1].textContent !== t) b.children[1].textContent = t; if(b.title !== tip) b.title = tip; if(b.className !== tr) b.className = tr; },
+  krok(){
+    const v = G.bezi && !G.konec && !G.divak && !(typeof FILM !== "undefined" && FILM.hraje) && MY() && !MY().porazen; if(!this.el){ if(!v) return; this.udelej(); } if(!v){ this.el.style.display = "none"; this.zavri(); return; }
+    this.el.style.display = "";
+    const n = UKRYT.moji(), b = n || UKRYT.bezi(), h = !b && UKRYT.hlidej(); if(SYNC.jsemKlient()) G.sel = G.sel.filter(u => !(u.naPalube && u.kind === "vesnican"));
+    if(b) this.txt(this.z, "🚪", "Pustit ven"+(n ? " ("+n+")" : ""), "Vesničané vylezou a vrátí se ke své práci (klávesa U)", "uvnitr"); else this.txt(this.z, "🔔", h ? "Schovat vesničany!" : "", "Schovat vesničany do radnice, hradu a věží (klávesa U)", h ? "hrozi" : "");
+    const B = SPOJ.boti(G.ja); this.s.style.display = B.length ? "" : "none"; if(!B.length) this.otevreno = false; this.txt(this.s, SPOJ.posl === "bran" ? "🛡️" : SPOJ.posl === "utoc" ? "⚔️" : "🤝", "", "Co má dělat spojenec: "+B.map(i => G.hraci[i].jm).join(", "), SPOJ.posl && SPOJ.posl !== "sam" ? "ma" : "");
+    const d = this.otevreno ? "" : "none"; if(this.m.style.display !== d) this.m.style.display = d; if(this.otevreno) for(const q of this.m.children) q.classList.toggle("ted", q.dataset.co === (SPOJ.posl||"sam"));
+  }
+};
+setInterval(() => { if(G.pauza && LISTA.el && LISTA.el.style.display !== "none" && G.bezi) return; try{ LISTA.krok(); }catch(e){ console.error(e); } }, 500);
+window.addEventListener("keydown", e => { if((e.key === "u" || e.key === "U") && !e.repeat && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||"") && G.bezi && !G.konec && !G.divak && !G.pauza && LISTA.el && LISTA.el.style.display !== "none") UKRYT.klik(); });
+/* u vybraného domu je vidět, kolik se jich v něm schovává */
+const obnovPanelPredUkrytem = obnovPanel;
+obnovPanel = function(){ const r = obnovPanelPredUkrytem.apply(this, arguments), e = G.sel[0]; if(e && !e.mrtvy && e.druh === "budova" && UKRYT.MISTA[e.kind] && jeMuj(e.side)){ const n = UKRYT.uvnitr(e), s = document.querySelector("#portret .st"); if(n && s) s.textContent += " · 🔔 uvnitř "+n; } return r; };
+{ const s = document.createElement("style"); s.textContent = `
+#armadaTl{top:142px}#stavSite{top:187px!important}body.mobil #armadaTl{top:127px}body.mobil #stavSite{top:165px!important}body.mobil #listaTl{left:6px;top:92px}
+#listaTl{position:fixed;left:10px;top:101px;z-index:510;display:flex;gap:6px;align-items:flex-start}
+#listaTl>button{display:flex;align-items:center;gap:6px;height:32px;min-width:34px;justify-content:center;padding:0 7px;border:2px solid #7a6438;border-radius:9px;background:#2a1f0dcc;color:#fff3d6;font:bold 14px Georgia,'Times New Roman',serif;cursor:pointer;white-space:nowrap}
+#listaTl>button span{font-size:16px;line-height:1}#listaTl>button i{font-style:normal}#listaTl>button i:empty{display:none}#listaTl>button:hover{filter:brightness(1.25)}
+#listaTl>button.uvnitr{border-color:#7fd08a;background:linear-gradient(180deg,#1f4a2a,#102a17)}#listaTl>button.ma{border-color:#7fb4ff;background:linear-gradient(180deg,#1d3a63,#0f2039)}
+#listaTl>button.hrozi{border-color:#ff7a5c;animation:armBlik .8s infinite alternate}
+#spojMenu{position:absolute;left:0;top:38px;display:flex;flex-direction:column;gap:5px;padding:7px;border:2px solid #7a6438;border-radius:11px;background:#1d150af2;box-shadow:0 6px 18px #000a}
+#spojMenu button{display:flex;align-items:center;gap:9px;text-align:left;padding:7px 12px 7px 9px;border:1px solid #5b4a28;border-radius:8px;background:#35280f;color:#fff3d6;font-family:Georgia,'Times New Roman',serif;cursor:pointer;white-space:nowrap}
+#spojMenu button:hover{filter:brightness(1.3)}#spojMenu button.ted{border-color:#7fb4ff;background:#1d3a63}#spojMenu span{font-size:21px}#spojMenu b{display:block;font-size:15px}#spojMenu small{opacity:.75;font-size:12px}
+body.mobil #listaTl>button{height:28px;font-size:12px;min-width:30px;padding:0 5px}`; document.head.appendChild(s); }
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -58303,7 +58578,8 @@ VERZE = "v158";
 /* v159 - SPECIALNI JEDNOTKY (p75 pravidla, p76 modely): kazdy narod ma jednu svoji. */
 /* v161 – JAKO DOOPRAVDY (p78): huňatí ňuňísci podle fotek, opravdovější lodě, stroje, koně a sloni, japonské klobouky. */
 /* v162 – BOTI S MOZKEM (p79): hrají poctivě podle stejných pravidel jako člověk, útočí, až když se jim ukážeš. */
-VERZE = "v162";
+/* v163 – DO ÚKRYTU, BOT SPOJENEC, BOTI NA ZEMĚKOULI (p80). */
+VERZE = "v163";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
