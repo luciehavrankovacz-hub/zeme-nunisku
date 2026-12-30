@@ -37720,7 +37720,9 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
-    • <b>⛺ Tábor i u hradu daleko od domova</b> – překáží mu jen tvoje hlavní město<br>• <b>🤖 Úrovně počítačů se opravdu liší</b> – 😴 má pár vesničanů a vojáků a dlouho váhá, 💀 má víc radnic, obrovské město a stovku vojáků. Pořád hrají poctivě, nic nedostanou zadarmo<br>
+    • <b>👑 Najít krále</b> – v hradu zaplatíš 500 zlata a nepřátelský král ti 5 sekund svítí na mapě. Pozor, umí to i počítače a pak na krále zaútočí!<br>
+    • <b>⛺ Tábor i u hradu daleko od domova</b> – překáží mu jen tvoje hlavní město<br>
+    • <b>🤖 Úrovně počítačů se opravdu liší</b> – 😴 má pár vesničanů a vojáků a dlouho váhá, 💀 má víc radnic, obrovské město a stovku vojáků. Pořád hrají poctivě, nic nedostanou zadarmo<br>
     • <b>👑 Král opravdu uteče</b> – když ho pošleš pryč, doběhne tam, i když na něj cestou střílejí. Teprve v cíli se zase brání<br>
     • <b>💡 Maják jen k moři</b> – postavíš ho jenom na břehu moře, u řeky nebo jezera ne<br>
     • <b>🤝 Spojenec ti píše</b> – počítač ve tvém týmu si řekne o pomoc, pozve tě do boje nebo poprosí o jídlo. Stačí jedno kliknutí<br>
@@ -58688,6 +58690,143 @@ ubliz = function(cil){
   if(!cil || !cil.utek || cil.kind !== "kral" || !UTEK.jde(cil)) return ublizPredUtekem.apply(this, arguments);
   const p = {stav: cil.stav, cil: cil.cil, cilE: cil.cilE, hlavniCil: cil.hlavniCil, hlidka: cil.hlidka}, r = ublizPredUtekem.apply(this, arguments); if(!cil.mrtvy && cil.stav === "utok") Object.assign(cil, p); return r;
 };
+/* ============================================================
+   122) NAJDI KRÁLE  (v174)
+   „za hrozne dlouhou dobu pocitaci nedokazou najit krale a proto udelej v hrade tlacitko
+    najit krale za 500 zlata a to ti na 5 sekund ukaze kde je na mape at to jde vyrazne videt
+    a at to pouzivaji boti a zautoci na nej"
+   Platí a počítá jen tvůrce hry; kamarád pošle rozkaz „najdiKrale" a zpátky dostane, kterého krále má ukázat.
+   ============================================================ */
+const HLEDAC = {
+  CENA: 500, DOBA: 5, ids: [], zbyva: 0, cas: 0, mm: 0, ceka: 0, el: [], bezi: false,
+  krale(side){ return G.jednotky.filter(u => u.kind === "kral" && !u.mrtvy && G.hraci[u.side] && !G.hraci[u.side].porazen && jeNepritel(side, u.side)); },
+  maHrad(side){ return G.budovy.some(b => b.side === side && b.kind === "hrad" && b.hotova && !b.mrtvy); },
+  /* jen tvůrce: zaplatit a ukázat; vrací nalezené krále */
+  rozkaz(side){
+    const H = G.hraci[side]; if(!H || H.porazen || G.konec || !this.maHrad(side)) return null; if(H.kralDo > G.cas && H.kralDo <= G.cas+this.DOBA) return null;
+    const K = this.krale(side); if(!K.length){ if(!H.bot) ROZ.rekni(side, "👑 Žádný nepřátelský král už tu není.", "zle"); return null; }
+    if(H.res.zlato < this.CENA){ if(!H.bot) ROZ.rekni(side, "👑 Hledání krále stojí "+this.CENA+" zlata.", "zle"); return null; }
+    H.res.zlato -= this.CENA; H.kralDo = G.cas+this.DOBA; if(H.bot) return K;
+    if(jeMuj(side)){ obnovHud(); this.ukaz(K.map(k => k.id)); } else NET.posli({typ: "kralB", side, ids: K.map(k => k.id)}); return K;
+  },
+  klik(){
+    if(this.zbyva > 0 || performance.now() < this.ceka) return; if(MY().res.zlato < this.CENA){ zvuk("chyba"); blikni({zlato: this.CENA}); zprava("👑 Hledání krále stojí "+this.CENA+" zlata.", "zle"); return; }
+    zvuk("klik"); if(SYNC.jsemKlient()){ this.ceka = performance.now()+1500; NET.posli({typ: "cmd", cmd: "najdiKrale", side: G.ja}); } else this.rozkaz(G.ja);
+  },
+  zive(){ const o = []; for(const i of this.ids){ const k = G.jednotky.find(u => u.id === i); if(k && !k.mrtvy && G.hraci[k.side]) o.push(k); } return o; },
+  ukaz(ids){
+    this.ids = ids; const K = this.zive(); if(!K.length){ this.ids = []; return; } this.zbyva = this.DOBA; this.cas = performance.now(); this.mm = 0; zvuk("poplach");
+    zprava("👑 "+(K.length === 1 ? "Tady je! Král hráče <b>"+bezpecnyText(G.hraci[K[0].side].jm)+"</b> svítí" : "Tady jsou! Nepřátelští králové svítí")+" "+this.DOBA+" sekund na mapě.", "dobre"); obnovPanel();
+    if(!this.bezi){ this.bezi = true; requestAnimationFrame(() => this.snimek()); }
+  },
+  zavri(){ this.zbyva = 0; this.ids = []; for(const d of this.el) d.style.display = "none"; },
+  snimek(){
+    try{
+      const t = performance.now(), d = Math.min(1, (t-this.cas)/1000); this.cas = t; if(!G.pauza) this.zbyva -= d;
+      if(this.zbyva <= 0 || !G.bezi || G.konec || G.divak){ this.bezi = false; this.zavri(); if(G.bezi && !G.konec){ kresliMinimapu(); obnovPanel(); } return; }
+      this.kresli(); if(t-this.mm > 90){ this.mm = t; kresliMinimapu(); }
+    }catch(e){ this.bezi = false; this.zavri(); console.error(e); return; }
+    requestAnimationFrame(() => this.snimek());
+  },
+  /* ve hře: velká koruna přímo nad králem; když není na obrazovce, visí na kraji a šipka ukazuje, kterým směrem je */
+  kresli(){
+    const K = this.zive(), W = innerWidth, V = innerHeight, dole = document.body.classList.contains("mobil") ? 110 : 150, p = {};
+    while(this.el.length < K.length){ const d = document.createElement("div"); d.className = "kralZde"; d.innerHTML = '<i></i><u>➤</u><span>👑</span><b></b>'; const j = this.el.length; d.onclick = () => { const k = this.zive()[j]; if(k && this.zbyva > 0) kameraNa(k.x, k.y); }; for(const q of ["mousedown", "touchstart", "touchend", "dblclick"]) d.addEventListener(q, e => e.stopPropagation(), {passive: true}); document.body.appendChild(d); this.el.push(d); }
+    this.el.forEach((d, i) => {
+      const k = K[i]; if(!k){ d.style.display = "none"; return; } const sx = G.cam.x+vidW()/2, sy = G.cam.y+vidH()/2; let x, y, tu = !mimoObraz(k.x, k.y);
+      if(tu){ if(R3.zap){ R3.naObraz(k.x, R3.vyska(k.x, k.y)+20, k.y, p); x = p.x; y = p.y; } else{ x = (k.x-G.cam.x)/vidW()*W; y = (k.y-G.cam.y)/vidH()*V; } tu = x > 40 && x < W-40 && y > 90 && y < V-dole+20; }
+      if(!tu){ const a = Math.atan2(k.y-sy, k.x-sx), c = Math.cos(a), s = Math.sin(a), mx = W/2, my = (V-dole-70)/2+70, l = Math.min((W/2-70)/(Math.abs(c)||1e-6), (my-105)/(Math.abs(s)||1e-6)); x = mx+c*l; y = my+s*l; d.children[1].style.transform = "rotate("+a+"rad) translateX(46px)"; }
+      d.className = "kralZde "+(tu ? "tu" : "kraj"); d.style.display = ""; d.style.left = Math.round(x)+"px"; d.style.top = Math.round(y)+"px"; const b = barvaHrace(k.side).h; if(d.barva !== b){ d.barva = b; d.style.setProperty("--b", b); }
+      const jm = G.hraci[k.side].jm+" · "+Math.ceil(this.zbyva), e = d.children[3]; if(e.textContent !== jm) e.textContent = jm;
+    });
+  }
+};
+/* na mapce: zlatý kříž přes celou mapku, kruhy a velká koruna v barvě hráče */
+const kresliMinimapuPredKralem = kresliMinimapu;
+kresliMinimapu = function(){
+  const r = kresliMinimapuPredKralem.apply(this, arguments); if(!(HLEDAC.zbyva > 0) || G.konec) return r; const W = MMX.canvas.width, V = MMX.canvas.height, f = performance.now()/700%1; MMX.save();
+  for(const k of HLEDAC.zive()){
+    const x = k.x/SVET_W*W, y = k.y/SVET_H*V, kx = klam(x, 24, W-24), ky = klam(y, 24, V-24); MMX.globalAlpha = .85; MMX.strokeStyle = "#ffd84a"; MMX.lineWidth = 3; MMX.beginPath(); MMX.moveTo(x, 0); MMX.lineTo(x, V); MMX.moveTo(0, y); MMX.lineTo(W, y); MMX.stroke();
+    MMX.globalAlpha = 1-f; MMX.lineWidth = 5; MMX.strokeStyle = "#fff"; MMX.beginPath(); MMX.arc(x, y, 20+f*46, 0, 7); MMX.stroke(); MMX.globalAlpha = 1;
+    MMX.fillStyle = barvaHrace(k.side).h; MMX.strokeStyle = "#fff"; MMX.lineWidth = 4; MMX.beginPath(); MMX.arc(kx, ky, 20, 0, 7); MMX.fill(); MMX.stroke();
+    MMX.fillStyle = "#ffd84a"; MMX.strokeStyle = "#2a1a05"; MMX.lineWidth = 2; MMX.beginPath(); [[-12, 9], [-13, -7], [-6, 0], [0, -11], [6, 0], [13, -7], [12, 9]].forEach((q, i) => i ? MMX.lineTo(kx+q[0], ky+q[1]) : MMX.moveTo(kx+q[0], ky+q[1])); MMX.closePath(); MMX.fill(); MMX.stroke();
+  }
+  MMX.restore(); return r;
+};
+const obnovPanelPredKralem = obnovPanel;
+obnovPanel = function(){
+  const r = obnovPanelPredKralem.apply(this, arguments), e = G.sel && G.sel[0]; if(!e || e.kind !== "hrad" || !e.hotova || e.mrtvy || !jeMuj(e.side) || G.konec || G.divak || !MY()) return r;
+  const A = document.getElementById("akce"), sviti = HLEDAC.zbyva > 0; if(A) A.appendChild(tlacitko("👑", sviti ? "Král svítí!" : "Najít krále", cenaHtml({zlato: HLEDAC.CENA}), !sviti && MY().res.zlato >= HLEDAC.CENA, () => HLEDAC.klik(), "<b>Najít krále</b><br>Na "+HLEDAC.DOBA+" sekund ti na mapě ukáže, kde se schovává nepřátelský král. Když je nepřátel víc, ukáže všechny jejich krále.<br>Cena: "+cenaHtml({zlato: HLEDAC.CENA})));
+  return r;
+};
+const provedCiziPredHledanim = SYNC.provedCizi;
+SYNC.provedCizi = function(m){ if(m && m.cmd === "najdiKrale"){ const H = G.hraci[m.side]; if(H && !H.bot && !H.porazen && !G.konec) HLEDAC.rozkaz(m.side); return; } return provedCiziPredHledanim.apply(this, arguments); };
+const prijmiPredKralem = NET.prijmi;
+NET.prijmi = function(m){ if(m && m.typ === "kralB"){ if(!NET.jsemHost && G.bezi && m.side === G.ja && Array.isArray(m.ids)) HLEDAC.ukaz(m.ids.slice(0, 12)); return; } return prijmiPredKralem.apply(this, arguments); };
+const spustPredKralem = spustHru;
+spustHru = function(){ HLEDAC.zavri(); HLEDAC.ceka = 0; return spustPredKralem.apply(this, arguments); };
+const obnovSvetPredKralem = obnovSvet;
+obnovSvet = function(){ HLEDAC.zavri(); return obnovSvetPredKralem.apply(this, arguments); };
+
+/* ---------- POČÍTAČE: když už někoho znají dlouho a pořád nemají krále, zaplatí stejných 500 zlata a jdou po něm ----------
+   Krále vidí jen těch 5 sekund. Potom si pamatují poslední místo, a když tam není, hledají ho v okolí po svých. */
+const LOV = {
+  PO: [1200, 1000, 800, 650, 500, 400], PAUZA: [900, 700, 540, 420, 330, 270], hleda: false,
+  odhad(si, m, i){ let v = 0; const o = m.odhad[i]||{}, U = MOZEK.um(si); for(const k in o) if(JED[k] && !JED[k].nebojuje && !JED[k].stroj && k !== "vesnican" && k !== "kral") v += o[k]*Math.sqrt(JED[k].hp*JED[k].utok/JED[k].rychUtoku); return v+MOZEK.sila({druh: "jednotka", kind: "kral", side: i, hp: JED.kral.hp})*[0, .3, .5, .6, .6, .6][U.um]; },
+  parta(si, m, s){ const z = ZAKL[si], P = MOZEK.POVAHY[m.povaha]||MOZEK.POVAHY.hospodar, D = s.voj.filter(u => !u.naPalube && !u.ustup && u.hp > u.maxHp*.5 && MOZEK.dojde(z, u)).sort((a, b) => b.hp-a.hp); return D.slice(0, Math.max(0, D.length-Math.max(1, Math.round(s.voj.length*P.doma)))); },
+  /* po kom by se vyplatilo jít: dlouho ho zná (nebo už mu nezbyl žádný známý dům) a král není na očích */
+  cile(si, m, s, L){
+    const U = MOZEK.um(si); let sm = 0; for(const u of L) sm += MOZEK.sila(u); const o = [];
+    for(const q in m.vi){ const i = +q, h = G.hraci[i]; if(!m.vi[q] || !h || h.porazen || !jeNepritel(si, i) || m.kral && m.kral.i === i && G.cas-m.kral.t < 45) continue; const zna = G.cas-m.vi[q]; if(zna < this.PO[U.um] && !(zna > 90 && G.cas > 420 && !MOZEK.znameBudovy(si, i).length)) continue; if(sm > this.odhad(si, m, i)*(U.um > 4 ? 1.3 : 1.05)) o.push(i); }
+    return o;
+  },
+  chce(si, m, s){
+    if(G.cas < m.lovPo && m.lovPo < G.cas+1500 || m.prikaz || m.hrozba && m.hrozba.length || jeSvetovaMapa() && G.cas < MIR_ANTARKTIDA_DO) return null; const V = m.vyprava; if(V && (V.spolu || V.more || V.tak === "kral")) return null;
+    const L = this.parta(si, m, s); if(L.length < Math.max(5, MOZEK.um(si).min*.8)) return null; const C = this.cile(si, m, s, L); return C.length ? {L, C} : null;
+  },
+  kup(si, H, m, s, c){
+    const K = HLEDAC.rozkaz(si); if(!K) return false; const U = MOZEK.um(si), z = ZAKL[si]; m.lovPo = G.cas+this.PAUZA[U.um]*(.85+Math.random()*.4);
+    let k = null, nv = 1e9; for(const q of K) if(c.C.includes(q.side) && !q.naPalube && (!TEREN.pripraven || TEREN.sucho(q.x, q.y))){ const v = this.odhad(si, m, q.side)+dist2(q.x, q.y, z.x, z.y)*.08+(MOZEK.dojde(z, q) ? 0 : 400); if(v < nv){ nv = v; k = q; } } if(!k) return true;
+    m.lov = {i: k.side, id: k.id, do: G.cas+HLEDAC.DOBA, n: 0}; m.kral = {i: k.side, x: k.x, y: k.y, t: G.cas}; const V = m.vyprava;
+    if(V){ if(MOZEK.dojde(z, k)){ Object.assign(V, {tak: "kral", lov: 1, cil: 0, kdo: k.side, kam: {x: k.x, y: k.y}, od: G.cas}); if(V.faze !== "sraz"){ V.faze = "pochod"; V.ft = G.cas; V.body = [{x: k.x, y: k.y}]; V.body2 = null; V.i = 0; V.krok = -1; } } return true; }
+    let sm = 0; for(const u of c.L) sm += MOZEK.sila(u); m.hledaOd = 0; m.vyprava = {tak: "kral", lov: 1, kdo: k.side, cil: 0, kam: {x: k.x, y: k.y}, id: c.L.map(u => u.id), n0: c.L.length, prev: sm/(this.odhad(si, m, k.side)||1), faze: "sraz", cekej: 12, od: G.cas, ft: G.cas, zab: H.zabil||0, zbo: H.zboril||0, bok: 0};
+    for(const u of c.L){ u.vytazeni = true; u.ustup = null; } H.tahnou = true; return true;
+  }
+};
+const hospodarPredLovem = MOZEK.hospodar;
+MOZEK.hospodar = function(si, H, m, s, U){
+  const c = LOV.chce(si, m, s); if(!c) return hospodarPredLovem.apply(this, arguments);
+  if(s.h.hrad){ if(H.res.zlato >= HLEDAC.CENA && LOV.kup(si, H, m, s, c)) return hospodarPredLovem.apply(this, arguments); }
+  else if(!s.k.hrad && s.k.kasarna && maBudovu(si, "hrad")){ const cena = cenaBudovy("hrad", si); let ok = !((m.nejde||{}).hrad > G.cas); for(const q in cena) if(H.res[q] < cena[q]) ok = false; if(ok) MOZEK.postav(si, H, m, s, {b: "hrad", p: 100, cena}); else m.chut.hrad = 34; }
+  /* šetří: odložené zlato při hospodaření jako by neměl */
+  const od = s.h.hrad ? Math.min(HLEDAC.CENA, Math.max(0, H.res.zlato)) : 0; H.res.zlato -= od; try{ return hospodarPredLovem.apply(this, arguments); }finally{ H.res.zlato += od; }
+};
+const vyberCilPredLovem = MOZEK.vyberCil;
+MOZEK.vyberCil = function(){ return LOV.hleda ? null : vyberCilPredLovem.apply(this, arguments); };
+const vypravaPredLovem = MOZEK.vyprava;
+MOZEK.vyprava = function(si, H, m, s, V, U){
+  if(!V || !V.lov) return vypravaPredLovem.apply(this, arguments); const l = m.lov||(m.lov = {i: V.kdo, id: 0, do: 0, n: 9}), k = G.jednotky.find(u => u.id === l.id && !u.mrtvy); V.cil = 0; const L = V.id.map(i => s.id.get(i)).filter(u => u && !u.mrtvy);
+  /* 5 sekund ho vidí díky hradu, potom jen když je některému vojákovi na očích */
+  const vid = k && !k.naPalube && !k.skryt && (G.cas < l.do && l.do <= G.cas+HLEDAC.DOBA || L.some(u => dist(u, k) < MLHA.dohled(u))); if(vid){ const p = l.p; if(!p || G.cas-p.t > 3 || G.cas < p.t){ if(p && G.cas-p.t < 12) l.sm = dist2(p.x, p.y, k.x, k.y) > 60 ? Math.atan2(k.y-p.y, k.x-p.x) : null; l.p = {x: k.x, y: k.y, t: G.cas}; } m.kral = {i: k.side, x: k.x, y: k.y, t: G.cas}; if(G.cas > l.do) l.n = 0; }
+  if(V.faze === "boj" && !vid && !V.more && V.stred && dist2(V.stred.x, V.stred.y, V.kam.x, V.kam.y) < 320 && l.n < 7){
+    l.n++; m.kral = null; const po = l.sm != null && l.n < 5, a0 = po ? l.sm : Math.random()*6.28; for(let j = 0; j < 8; j++){ const a = a0+(j%2 ? -1 : 1)*Math.ceil(j/2)*(po ? .4 : .785), r = po ? 460 : 400+l.n*50,      /* když král utíkal, jdou po jeho směru */ p = {x: klam(V.kam.x+Math.cos(a)*r, 60, SVET_W-60), y: klam(V.kam.y+Math.sin(a)*r, 60, SVET_H-60)}; if((!TEREN.pripraven || TEREN.sucho(p.x, p.y)) && MOZEK.dojde(V.stred, p)){ V.kam = p; break; } }
+    for(const u of L) if(u.stav === "stoj") MOZEK.jdi(u, V.kam.x+(u.id%5-2)*30, V.kam.y+(u.id%3-1)*30);
+  }
+  LOV.hleda = true; let r; try{ r = vypravaPredLovem.apply(this, arguments); }finally{ LOV.hleda = false; } if(m.vyprava !== V) return r;
+  /* krále na dohled nenechají být; ostatní se mezitím perou s těmi, kdo ho brání */
+  if(vid && V.faze !== "sraz") for(const u of L) if(!u.naPalube && !u.ustup && !JED[u.kind].stroj && dist(u, k) < 440 && (U.um >= 3 || u.id%2) && smiUtocit(u, k) && MOZEK.dojde(u, k)) MOZEK.utok(u, k);
+  if(V.more) for(const u of L) if(!u.naPalube && u.stav === "stoj" && !u.ustup && MOZEK.dojde(u, V.kam) && dist2(u.x, u.y, V.kam.x, V.kam.y) > 120) MOZEK.jdi(u, V.kam.x+(u.id%5-2)*30, V.kam.y+(u.id%3-1)*30);
+  return r;
+};
+{ const s = document.createElement("style"); s.textContent = `
+.kralZde{position:fixed;z-index:505;width:0;height:0;--b:#d33;pointer-events:none;font-family:Georgia,'Times New Roman',serif}
+.kralZde>i{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:6px solid #ffd84a;box-shadow:0 0 24px 6px #ffd84acc,inset 0 0 18px #ffd84aaa;box-sizing:border-box;animation:kralK .7s infinite alternate ease-in-out}
+.kralZde>span{position:absolute;left:-40px;top:-128px;width:80px;text-align:center;font-size:58px;line-height:1;filter:drop-shadow(0 3px 5px #000);animation:kralS .5s infinite alternate ease-in-out}
+.kralZde>u{display:none;position:absolute;left:-16px;top:-19px;width:32px;height:38px;line-height:38px;text-align:center;font-size:34px;text-decoration:none;color:#ffd84a;text-shadow:0 0 4px #000,0 0 4px #000}
+.kralZde>b{position:absolute;top:64px;left:0;transform:translateX(-50%);padding:3px 10px;border-radius:9px;border:2px solid #fff;background:var(--b);color:#fff;font-size:15px;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}
+.kralZde.kraj>*{pointer-events:auto;cursor:pointer}.kralZde.kraj>u{display:block}.kralZde.kraj>i{left:-32px;top:-32px;width:64px;height:64px;background:var(--b)}.kralZde.kraj>span{left:-24px;top:-19px;width:48px;font-size:36px;pointer-events:none;animation:none}.kralZde.kraj>b{top:38px;font-size:13px}
+@keyframes kralK{from{transform:scale(.82)}to{transform:scale(1.08)}}@keyframes kralS{from{transform:translateY(0)}to{transform:translateY(12px)}}`; document.head.appendChild(s); }
+
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -59899,7 +60038,8 @@ VERZE = "v158";
 /* v170 – SPOJENEC PÍŠE (p88), král bota nejdřív spočítá bitvu (p82), boti stavějí tábory (p87), nezačatá stavba je plánek (p89), ztráty se hlásí (p90) a vesničan čeká u vzdálené stavby (p48), kratší film s opevněním (p52). */
 /* v171 – MAJÁK JEN NA BŘEHU MOŘE (p84), KRÁL NA ÚTĚKU SE NEOTÁČÍ ZA KAŽDOU RANOU (p91). */
 /* v172 – ÚROVNĚ BOTŮ DÁL OD SEBE (tabulka MOZEK.UM v p79). */
-VERZE = "v173";
+/* v174 – NAJÍT KRÁLE za 500 zlata v hradu, umí to i boti a jdou po něm (p92). */
+VERZE = "v174";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
