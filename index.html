@@ -37717,6 +37717,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>⛵ Spojenec pluje za tebou</b> – když dáš 🤝 Útoč se mnou a je mezi vámi moře, počítač nalodí armádu a připluje tam, kde bojuje ta tvoje. Část vojáků nechá doma. Připluje i na pomoc, když tě napadnou<br>
     • <b>🌉 Most</b> – vesničané ho postaví přes řeku nebo úzký kus moře a armáda po něm přejde. Pozor, dá se i zbořit!<br>
     • <b>💡 Maják</b> – vidí hodně daleko a v noci krásně svítí na moře<br>
     • <b>⛺ Vojenský tábor</b> – cvičí bojovníky a lučištníky blízko bitvy. U vlastních domů se postavit nedá<br>
@@ -57255,11 +57256,27 @@ const SPOJ = {
     const q = sousUBodu(klam(x, 5, SVET_W-5), klam(y, 5, SVET_H-5), 420); if(!q){ zprava("🌊 Tam je jen voda. Klikni na pevninu.", "zle"); return; }
     jiskra(q.x, q.y, "🛡️", "#9cc8ff"); pridejPing(q.x, q.y, "#4f9dff"); this.klik("bran", q.x, q.y);
   },
+  /* v168: kam má armáda připlout? (posily na místo, za velitelovou armádou, nebo bránit napadeného spojence); null = nikam, nebo se tam dojde pěšky */
+  zaMorem(si, m){
+    const p = m.prikaz, z = this.domov(si); let c = null;
+    if(p && p.co === "bran") c = p.x === undefined ? null : p;
+    else if(p){ const F = this.fronta(m, p.od), d = this.domov(p.od); if(F && (dist2(F.x, F.y, d.x, d.y) > 900 || !stejnaPevnina(F.x, F.y, d.x, d.y) || this.hrozba(p.od).length)) c = F; }
+    else if(m.pomMore !== undefined && m.pomMore >= 0 && G.hraci[m.pomMore] && !G.hraci[m.pomMore].porazen && this.hrozba(m.pomMore).length) c = this.domov(m.pomMore);
+    if(!c) return null; const q = FLOTILA.naSousi(c); return !oblastZeme(q.x, q.y) || MOZEK.dojde(z, q) ? null : {x: q.x, y: q.y};
+  },
+  /* pošle další vlnu lodí; `nech` = jaká část armády zůstane doma */
+  vlna(si, H, m, s, kam, od, nech, tam){
+    const p = m.prikaz; if(m.vyprava || p && p.dalsi > G.cas) return; const z = this.domov(si), lodi = Math.max(1, s.lod.filter(l => jePrevoz(l)).length), doma = s.voj.filter(u => !u.naPalube && MOZEK.dojde(z, u)).sort((a, b) => b.id-a.id), n = Math.round(s.voj.length*nech);
+    const jde = doma.filter(u => !u.ustup && u.hp > u.maxHp*.4).slice(n, n+lodi*PREVOZ_MAX); if(jde.length < (tam ? 6 : 2)) return;
+    m.vyprava = {tak: "posila", kdo: od, cil: 0, kam: {x: kam.x, y: kam.y}, id: jde.map(u => u.id), n0: jde.length, faze: "sraz", more: 1, od: G.cas, ft: G.cas, zab: H.zabil||0, zbo: H.zboril||0, bok: 0}; for(const u of jde) u.vytazeni = true; this.naplav(si, H, m, s, m.vyprava);
+  },
+  /* přístav a lodě chystá, i když velitel ještě nevyrazil */
+  chystejLode(si, m){ m.morem = 1; if(!m.chcePristav){ const p = m.prikaz, q = p ? this.domov(p.od) : null; if(q) m.chcePristav = {x: q.x, y: q.y}; } },
   /* posily přes moře: nalodí se, připlují a na místě je dál vede rozkaz */
   naplav(si, H, m, s, V){
     const L = V.id.map(i => s.id.get(i)).filter(u => u && !u.mrtvy), venku = L.filter(u => !u.naPalube && MOZEK.dojde(u, V.kam)); for(const u of venku){ u.vytazeni = false; u.namorniCil = null; }
     const zb = L.filter(u => !venku.includes(u)), jede = zb.some(u => u.naPalube); V.id = zb.map(u => u.id); if(venku.length) m.srovnat = 0;
-    const pozde = G.cas-V.od > (jeSvetovaMapa() ? 2400 : 900), p = m.prikaz, stop = !jede && (pozde || !p || p.co !== "bran" || dist2(p.x, p.y, V.kam.x, V.kam.y) > 5);
+    const pozde = G.cas-V.od > (jeSvetovaMapa() ? 2400 : 900), p = m.prikaz, C = this.zaMorem(si, m), stop = !jede && (pozde || !C || dist2(C.x, C.y, V.kam.x, V.kam.y) > (p && p.co === "bran" ? 5 : 900) || !stejnaPevnina(C.x, C.y, V.kam.x, V.kam.y));
     if(!zb.length || stop){
       for(const u of zb){ u.vytazeni = false; u.namorniCil = null; if(u.stav === "nalod"){ u.stav = "stoj"; u.cilE = null; } } m.vyprava = null; H.vyprava = null; H.tahnou = false;
       if(pozde && p){ p.dalsi = G.cas+120; this.rekni(p.od, H, "⛵ Na to místo se nám nedaří doplout.", "zle"); } return;
@@ -57276,11 +57293,12 @@ const SPOJ = {
       if(co === "sam"){ m.prikaz = null; t = "👍 Dobře, hraju podle sebe."; }
       else if(jeSvetovaMapa() && !m.domov){ t = "⛵ Teprve pluju, nejdřív si musím postavit domov!"; slysi--; }
       else if(co === "bran" && !sucho && !najdiPrepravu(d, misto)){ t = "🌊 Tam se nedostanu ani lodí. Zkus místo blíž u moře."; slysi--; }
-      else if(V && V.more){ m.prikaz = sucho || misto ? P : null; t = "⛵ Moje armáda je zrovna na moři, pomůžu hned potom."; }
+      else if(V && V.more){ m.prikaz = P; t = "⛵ Moje armáda je zrovna na moři, pomůžu hned potom."; }
       else if(co === "bran"){ m.prikaz = P; t = !n ? "🛡️ Ještě nemám vojáky, ale hned nějaké vycvičím a pošlu je tam!" : sucho ? "🛡️ Posily už běží na to místo! Vojáků: "+n : MOZEK.svet()[i].k.pristav ? "⛵ Je tam moře, posily připlují na lodích! Část armády nechám doma a pak připluje další vlna." : "⛵ Je tam moře. Postavím přístav a lodě a posily připlují!"; }
       else if(sucho){ m.prikaz = P; t = n ? "⚔️ Jdu s tebou! Kam půjde tvoje armáda, tam půjde i moje. Vojáků: "+n : "⚔️ Ještě nemám vojáky, ale hned nějaké vycvičím!"; }
-      else{      /* přes moře: zaútočí po svém na toho, koho náš tým zná */
-        let zna = 0; G.hraci.forEach((h, q) => { if(h.porazen || !jeNepritel(i, q)) return; const b = MOZEK.znameBudovy(i, q)[0]; if(b || m.vi[q]){ zna = 1; MOZEK.poznal(i, m, q, b); } }); if(zna) m.dalsi = G.cas; t = zna ? "🌊 Je mezi námi moře, tak na ně popluju sám!" : "🌊 Je mezi námi moře a ještě nevím, kde nepřátelé bydlí.";
+      else{      /* v168: přes moře se nalodí a pluje za velitelovou armádou */
+        m.prikaz = P; this.chystejLode(i, m); const C = this.zaMorem(i, m); t = !n ? "⛵ Ještě nemám vojáky, ale hned nějaké vycvičím a připlujeme za tebou!" : C ? "⛵ Je mezi námi moře. Nalodíme se a připlujeme za tvojí armádou! Část vojáků nechám doma." : "⛵ Je mezi námi moře. Chystám lodě! Až tvoje armáda vyrazí, připlujeme za ní.";
+        G.hraci.forEach((h, q) => { if(h.porazen || !jeNepritel(i, q)) return; const b = MOZEK.znameBudovy(i, q)[0]; if(b || m.vi[q]) MOZEK.poznal(i, m, q, b); });
       }
       m.srovnat = 0; if(m.prikaz && V && !V.more){ m.vyprava = null; H.tahnou = false; for(const u of MOZEK.svet()[i].voj) u.vytazeni = false; }
       this.rekni(side, H, t, /^🌊/u.test(t) ? "zle" : "dobre");
@@ -57296,23 +57314,29 @@ const SPOJ = {
   /* vrátí true, když armádu bota teď vede spojenec */
   vede(si, H, m, s){
     let p = m.prikaz; if(p && (!G.hraci[p.od] || G.hraci[p.od].porazen || jeNepritel(si, p.od))) p = m.prikaz = null;
-    const sv = m.vyprava && m.vyprava.tak === "posila" ? m.vyprava : null; if(m.hrozba && m.hrozba.length || m.vyprava && !sv) return false; if(sv) this.naplav(si, H, m, s, sv); if(p && p.co === "bran" && p.x !== undefined) return this.hlidaji(si, H, m, s, p); if(m.vyprava) return true;                  // napřed brání vlastní domov; rozjetou výpravu dokončí
+    const sv = m.vyprava && m.vyprava.tak === "posila" ? m.vyprava : null; if(m.hrozba && m.hrozba.length || m.vyprava && !sv) return false; if(sv) this.naplav(si, H, m, s, sv); if(p && p.co === "bran" && p.x !== undefined) return this.hlidaji(si, H, m, s, p); if(m.vyprava && !(p && p.co === "utoc") && !(m.pomMore >= 0)) return true;                  // napřed brání vlastní domov; rozjetou výpravu dokončí
     const U = MOZEK.um(si), sam = !p; let od = p && p.od;
-    if(sam){ if(U.um < 1) return false; od = -1; let n = 0; G.hraci.forEach((h, i) => { if(i === si || h.porazen || h.tym !== H.tym) return; const q = this.hrozba(i).length; if(q > n && MOZEK.dojde(ZAKL[si], this.domov(i))){ n = q; od = i; } }); if(od < 0){ if(m.pomaha){ m.pomaha = 0; m.srovnat = 0; } return false; } if(!m.pomaha){ m.pomaha = 1; m.srovnat = 0; if(!(m.hlasil > G.cas)){ m.hlasil = G.cas+90; if(!G.hraci[od].bot) this.rekni(od, H, "🛡️ Vidím, že tě napadli. Běžím na pomoc!", "dobre"); } } }
-    for(const u of s.voj) u.armadni = true; const vse = s.voj.filter(u => !u.naPalube), doma = Math.round(vse.length*(sam ? .35 : .12)), d = this.domov(od);
-    const L = vse.sort((a, b) => b.id-a.id).slice(doma).filter(u => MOZEK.dojde(u, d)), N = this.hrozba(od), F = p && p.co === "utoc" ? this.fronta(m, od) : null; m.fr = F; if(!L.length) return true;
+    if(sam){ if(U.um < 1) return false; od = -1; let n = 0; G.hraci.forEach((h, i) => { if(i === si || h.porazen || h.tym !== H.tym) return; const q = this.hrozba(i).length; if(q > n && (MOZEK.dojde(ZAKL[si], this.domov(i)) || s.h.pristav && s.lod.some(l => jePrevoz(l)))){ n = q; od = i; } }); m.pomMore = od >= 0 && !MOZEK.dojde(ZAKL[si], this.domov(od)) ? od : -1; if(od < 0){ if(m.pomaha){ m.pomaha = 0; m.srovnat = 0; } return false; } if(!m.pomaha){ m.pomaha = 1; m.srovnat = 0; if(!(m.hlasil > G.cas)){ m.hlasil = G.cas+90; if(!G.hraci[od].bot) this.rekni(od, H, (m.pomMore >= 0 ? "🛡️ Vidím, že tě napadli. Nasedáme na lodě a plujeme na pomoc!" : "🛡️ Vidím, že tě napadli. Běžím na pomoc!"), "dobre"); } } }
+    for(const u of s.voj) u.armadni = true; const vse = s.voj.filter(u => !u.naPalube), doma = Math.round(vse.length*(sam ? .35 : .12)), d = this.domov(od), C = this.zaMorem(si, m);
+    const N = this.hrozba(od), F = p && p.co === "utoc" ? this.fronta(m, od) : null; m.fr = F; let L = vse.sort((a, b) => b.id-a.id);
+    if(C){ this.vlna(si, H, m, s, C, od, sam ? .5 : .3, L.some(u => MOZEK.dojde(u, C))); const V = new Set(m.vyprava ? m.vyprava.id : []); L = L.filter(u => !V.has(u.id) && MOZEK.dojde(u, C)); }
+    else if(F && !MOZEK.dojde(this.domov(si), d) && !MOZEK.dojde(this.domov(si), F)){ this.chystejLode(si, m); L = L.filter(u => MOZEK.dojde(u, F)); }
+    else L = L.slice(doma).filter(u => MOZEK.dojde(u, F && !MOZEK.dojde(this.domov(si), d) ? F : d));
+    /* kdo zůstal na cizím břehu bez velitele, bojuje dál sám */
+    if(p){ const z = this.domov(si), sami = vse.filter(u => !MOZEK.dojde(u, z) && !(F && MOZEK.dojde(u, F)) && !(u.stav === "utok" && u.cilE && !u.cilE.mrtvy)); if(sami.length){ const c = nejbliz(G.budovy, sami[0].x, sami[0].y, b => !b.mrtvy && jeNepritel(si, b.side) && MOZEK.dojde(sami[0], b), 1400); if(c) for(const u of sami) if(MOZEK.dojde(u, c)) MOZEK.bojuj(u, c, U, {kam: {x: c.x, y: c.y}}); } }
+    if(!L.length) return true;
     const cil = u => { let c = null, q = 1e9; for(const h of N){ if(!smiUtocit(u, h) || !MOZEK.dojde(u, h)) continue; let w = dist(u, h); if(u.kind === "kopijnik" && (h.kind === "jezdec" || h.kind === "slon")) w *= .55; if(w < q){ q = w; c = h; } } return c; };
     if(N.length && (!F || dist2(F.x, F.y, d.x, d.y) < 900)){ for(const u of L){ if(u.stav === "utok" && u.cilE && !u.cilE.mrtvy && dist(u, u.cilE) < 330) continue; const c = cil(u); if(c) MOZEK.utok(u, c); } return true; }
     if(F){
       const c = F.cil || nejbliz(G.ents, F.x, F.y, b => b.druh === "budova" && jeNepritel(si, b.side), 430), V = {kam: {x: F.x, y: F.y}}; let boj = !!c || !!nejbliz(G.ents, F.x, F.y, o => o.druh === "jednotka" && jeNepritel(si, o.side) && !o.naPalube && o.kind !== "pruzkumnik", 380);
-      const jdou = L.concat(s.stroj); if(boj){ for(const u of jdou) if(dist2(u.x, u.y, F.x, F.y) < 620 || u.stav !== "jdi") dist2(u.x, u.y, F.x, F.y) < 620 ? MOZEK.bojuj(u, c, U, V) : MOZEK.jdi(u, F.x+(u.id%7-3)*28, F.y+(u.id%5-2)*28); return true; }
+      const jdou = L.concat(s.stroj.filter(u => !u.naPalube && MOZEK.dojde(u, F))); if(boj){ for(const u of jdou) if(dist2(u.x, u.y, F.x, F.y) < 620 || u.stav !== "jdi") dist2(u.x, u.y, F.x, F.y) < 620 ? MOZEK.bojuj(u, c, U, V) : MOZEK.jdi(u, F.x+(u.id%7-3)*28, F.y+(u.id%5-2)*28); return true; }
       return this.pochod(si, m, jdou, F, d, 1.4);
     }
     let fx = SVET_W/2-d.x, fy = SVET_H/2-d.y, ft = -1; for(const i in m.kde) if(m.kde[i].t > ft){ ft = m.kde[i].t; fx = m.kde[i].x-d.x; fy = m.kde[i].y-d.y; } const fd = Math.hypot(fx, fy)||1, f = {x: fx/fd, y: fy/fd}, kam = {x: klam(d.x+f.x*300, 60, SVET_W-60), y: klam(d.y+f.y*300, 60, SVET_H-60)}; if(!MOZEK.dojde(d, kam) || TEREN.pripraven && !TEREN.sucho(kam.x, kam.y)){ const q = sousUBodu(d.x, d.y+(d.r||30)+80, 300)||d; kam.x = q.x; kam.y = q.y; } return this.pochod(si, m, L, kam, d, 4);
   },
   /* v164: posily drží místo, na které hráč kliknul: dojdou tam, bijí se s každým, kdo je poblízku, a zase se srovnají */
   hlidaji(si, H, m, s, p){
-    for(const u of s.voj) u.armadni = true; const U = MOZEK.um(si), z = this.domov(si), sucho = MOZEK.dojde(z, p), vse = s.voj.filter(u => !u.naPalube).sort((a, b) => b.id-a.id), doma = vse.filter(u => MOZEK.dojde(z, u)), nech = Math.round(doma.length*(sucho ? .12 : .35)), lodi = Math.max(1, s.lod.filter(l => jePrevoz(l)).length);      // v167: přes moře jede jen část, zbytek hlídá domov a připluje v další vlně
+    for(const u of s.voj) u.armadni = true; const U = MOZEK.um(si), z = this.domov(si), sucho = MOZEK.dojde(z, p), vse = s.voj.filter(u => !u.naPalube).sort((a, b) => b.id-a.id), doma = vse.filter(u => MOZEK.dojde(z, u)), nech = Math.round(sucho ? doma.length*.12 : s.voj.length*.35), lodi = Math.max(1, s.lod.filter(l => jePrevoz(l)).length);      // v167: přes moře jede jen část, zbytek hlídá domov a připluje v další vlně
     let L = vse.filter(u => MOZEK.dojde(u, p)); if(sucho) L = L.slice(nech);
     else if(!m.vyprava && !(p.dalsi > G.cas)){
       const jde = doma.filter(u => !u.ustup && u.hp > u.maxHp*.4).slice(nech, nech+lodi*PREVOZ_MAX); if(jde.length >= (L.length ? 6 : 2)){ m.vyprava = {tak: "posila", kdo: p.od, cil: 0, kam: {x: p.x, y: p.y}, id: jde.map(u => u.id), n0: jde.length, faze: "sraz", more: 1, od: G.cas, ft: G.cas, zab: H.zabil||0, zbo: H.zboril||0, bok: 0}; for(const u of jde) u.vytazeni = true; this.naplav(si, H, m, s, m.vyprava); }
@@ -59443,7 +59467,8 @@ VERZE = "v158";
 /* v165 – KDO SE VZDÁ, TOMU PADNE KRÁL (p81). */
 /* v166 – BOT BOJUJE S KRÁLEM, a když je zle, uteče se vyléčit (p82). */
 /* v167 – MOST, MAJÁK, TÁBOR, LUČIŠTNÍK NA KONI, OHNIVÁ LOĎ (p84, p85), spojenci a flotila (p83), síla každého bota zvlášť. */
-VERZE = "v167";
+/* v168 – ÚTOČ SE MNOU I PŘES MOŘE: spojenec se nalodí a pluje za hráčovou armádou (p80). */
+VERZE = "v168";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
