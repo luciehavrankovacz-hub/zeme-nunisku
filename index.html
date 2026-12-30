@@ -37720,6 +37720,8 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>👑 Král opravdu uteče</b> – když ho pošleš pryč, doběhne tam, i když na něj cestou střílejí. Teprve v cíli se zase brání<br>
+    • <b>💡 Maják jen k moři</b> – postavíš ho jenom na břehu moře, u řeky nebo jezera ne<br>
     • <b>🤝 Spojenec ti píše</b> – počítač ve tvém týmu si řekne o pomoc, pozve tě do boje nebo poprosí o jídlo. Stačí jedno kliknutí<br>
     • <b>👑 Chytřejší král počítače</b> – malou bitvu, kterou vyhraje, už dobojuje a neutíká. Počítače také stavějí ⛺ tábory a hlídají je<br>
     • <b>🧑‍🌾 Nikdo nezmizí beze slova</b> – vesničan počká u stavby, kterou postavil daleko. O koho přijdeš, to ti hra řekne a ukáže na mapce<br>
@@ -57958,7 +57960,7 @@ Object.assign(BUD, {
   most: {jm: "Most", hp: 1000, r: 22, vel: 90, cena: {drevo: 200}, cas: 24, cvici: [], plocha: 1,
     popis: "Přes VELKOU vodu, kterou se pěšky projít nedá. Klikni na vodu mezi dvěma břehy a most se natáhne sám. Přejde po něm celá armáda – ale i nepřátelé! Dá se zbořit, a kdo na něm zrovna stojí, spadne do vody."},
   majak: {jm: "Maják", hp: 900, r: 26, vel: 118, cena: {drevo: 100, zelezo: 80}, cas: 28, cvici: [],
-    popis: "Vidí ze všeho nejdál a v noci krásně svítí. Lodě ani armáda se k tobě potají nedostanou."},
+    popis: "Staví se jenom na břehu moře. Vidí ze všeho nejdál a v noci krásně svítí. Lodě ani armáda se k tobě potají nedostanou."},
   tabor: {jm: "Vojenský tábor", hp: 700, r: 42, vel: 112, cena: {drevo: 120}, cas: 20, cvici: ["vojak", "lukostrelec"],
     popis: "Stany daleko od domova. Cvičí jenom BOJOVNÍKY a LUČIŠTNÍKY rovnou tam, kde je potřebuješ. Nejde postavit blízko tvého města."}
 });
@@ -58065,7 +58067,7 @@ const dosahUtokuPredMosty = dosahUtoku;
 dosahUtoku = function(e, cil){ const v = dosahUtokuPredMosty(e, cil); if(!cil || cil.kind !== "most") return v; const s = MOSTY.seg(cil); return s ? v-cil.r+34+Math.max(0, dist2(e.x, e.y, cil.x, cil.y)-MOSTY.kSegu(s, e.x, e.y).d) : v; };
 
 const maBudovuPredMosty = maBudovu;
-maBudovu = function(side, kind){ if(kind === "most" && !(TEREN.pripraven && TEREN.jeVoda)) return false; return maBudovuPredMosty(side, kind); };
+maBudovu = function(side, kind){ if(kind === "majak" && !BREH.ma()) return false; if(kind === "most" && !(TEREN.pripraven && TEREN.jeVoda)) return false; return maBudovuPredMosty(side, kind); };
 
 /* ============================================================
    B) VOJENSKÝ TÁBOR – jen daleko od vlastního města
@@ -58074,18 +58076,32 @@ const TABOR = {
   DALEKO: 760, DOMOV: new Set(["radnice", "domek", "hrad", "kasarna", "staj", "kostel", "divsveta"]),
   blizko(side, x, y){ return G.budovy.some(b => b.side === side && !b.mrtvy && this.DOMOV.has(b.kind) && dist2(b.x, b.y, x, y) < this.DALEKO); }
 };
+/* v171: „at majak muzes postavit jenom u brehu more" – moře je velká voda (skoro třetina mapy a víc), řeka a jezero se nepočítají */
+const BREH = {
+  bunky: null, S: null, je: false, PODIL: .18, KOLEM: 120,
+  spocitej(){
+    if(!TEREN.pripraven || !TEREN.jeVoda){ this.je = false; this.bunky = null; return false; } if(this.bunky === TEREN.bunky) return this.je; if(!OBL.platne && !oblastiSpocitej()) return false;
+    this.bunky = TEREN.bunky; const V = OBL.voda, N = []; for(let i = 0; i < V.length; i++) if(V[i]) N[V[i]] = (N[V[i]]||0)+1; const S = this.S = new Uint8Array(V.length); this.je = false; for(let i = 0; i < V.length; i++) if(V[i] && N[V[i]] > V.length*this.PODIL){ S[i] = 1; this.je = true; } return this.je;
+  },
+  ma(){ return this.spocitej(); },
+  uMore(x, y){ if(!this.spocitej()) return false; for(let r = TEREN.krok/2; r <= this.KOLEM; r += TEREN.krok/2) for(let a = 0; a < 6.28; a += .3927){ const i = TEREN.index(x+Math.cos(a)*r, y+Math.sin(a)*r); if(i >= 0 && this.S[i]) return true; } return false; }
+};
 const mistoVolnePredNovymi = mistoVolne;
 mistoVolne = function(kind, x, y){
   if(kind === "most") return !MOSTY.proc(x, y);
   if(kind === "tabor" && TABOR.blizko(G.ja, x, y)) return false;
+  if(kind === "majak" && !BREH.uMore(x, y)) return false;
   return mistoVolnePredNovymi(kind, x, y);
 };
 const postavPredNovymi = postav;
 postav = function(x, y){
   if(G.stavim === "most"){ const p = MOSTY.proc(x, y); if(p){ zvuk("chyba"); zprava(p, "zle"); return; } const s = MOSTY.najdi(x, y); x = s.x; y = s.y; }
   else if(G.stavim === "tabor" && TABOR.blizko(G.ja, x, y)){ zvuk("chyba"); zprava("⛺ Tady jsi ještě moc blízko svého města. Vojenský tábor postav dál, třeba na půl cesty k nepříteli.", "zle"); return; }
+  else if(G.stavim === "majak" && !BREH.uMore(x, y)){ zvuk("chyba"); zprava("💡 Maják patří k moři! Postav ho na břehu, kousek od vody.", "zle"); return; }
   return postavPredNovymi(x, y);
 };
+const provedCiziPredBrehem = SYNC.provedCizi;
+SYNC.provedCizi = function(m){ if(m && m.cmd === "postav" && m.kind === "majak" && !BREH.uMore(+m.x, +m.y)) return; return provedCiziPredBrehem.apply(this, arguments); };
 
 /* ============================================================
    C) LUČIŠTNÍK NA KONI – vystřelí a ujede   D) OHNIVÁ LOĎ – zapaluje
@@ -58634,6 +58650,29 @@ const obnovSvetPredStratami = obnovSvet;
 obnovSvet = function(){ const r = obnovSvetPredStratami.apply(this, arguments); STRATY.reset(); return r; };
 const kresliMinimapuPredStratami = kresliMinimapu;
 kresliMinimapu = function(){ const r = kresliMinimapuPredStratami.apply(this, arguments), k = STRATY.znak; if(k && !G.konec){ const x = k.x/SVET_W*MMX.canvas.width, y = k.y/SVET_H*MMX.canvas.height, f = performance.now()/800%1; MMX.save(); MMX.lineWidth = 2; MMX.strokeStyle = "#ff3b2e"; MMX.globalAlpha = 1-f*.8; MMX.beginPath(); MMX.arc(x, y, 3+f*10, 0, 7); MMX.stroke(); MMX.globalAlpha = 1; MMX.fillStyle = "#ff3b2e"; MMX.strokeStyle = "#fff"; MMX.beginPath(); MMX.arc(x, y, 3.2, 0, 7); MMX.fill(); MMX.stroke(); MMX.restore(); } return r; };
+/* ============================================================
+   121) KRÁL NA ÚTĚKU SE NEOTÁČÍ  (v171)
+   „kdyz chce kral utict tak kdyz na nej strileji nebo bojuji tak on na to reaguje a vraci se zpet"
+   Kam ho hráč pošle (nebo kam se král počítače rozhodne utéct), tam doběhne, i když ho cestou trefují.
+   Když dorazí, zase se brání. Sám od sebe se vrací domů postaru: to se ohradit smí.
+   ============================================================ */
+const UTEK = {
+  jde: k => k.stav === "jdi" && !!k.cil || k.stav === "nalod" && !!k.cilE,
+  zapis(k){ if(k.kind === "kral" && !k.mrtvy) k.utek = this.jde(k); }
+};
+const rozkazPredUtekem = rozkaz;
+rozkaz = function(){ const L = G.sel.filter(u => u.kind === "kral" && jeMuj(u.side)), r = rozkazPredUtekem.apply(this, arguments); if(!SYNC.jsemKlient()) for(const k of L) UTEK.zapis(k); return r; };
+const provedCiziPredUtekem = SYNC.provedCizi;
+SYNC.provedCizi = function(m){ const r = provedCiziPredUtekem.apply(this, arguments); if(m && Array.isArray(m.ids) && m.cmd === "rozkaz"){ const k = G.jednotky.find(u => u.kind === "kral" && u.side === m.side && !u.mrtvy); if(k && m.ids.includes(k.id)) UTEK.zapis(k); } return r; };
+const kralovnaPredUtekem = KRALOVNA.krok;
+KRALOVNA.krok = function(si, H, m, s){ const r = kralovnaPredUtekem.apply(this, arguments), k = s.kral; if(k && !k.mrtvy) k.utek = !!m.kr && (m.kr.co === "pryc" || m.kr.co === "leci") && UTEK.jde(k); return r; };
+const updJednotkuPredUtekem = updJednotku;
+updJednotku = function(e, dt){ const r = updJednotkuPredUtekem(e, dt); if(e.utek && !UTEK.jde(e)) e.utek = false; return r; };
+const ublizPredUtekem = ubliz;
+ubliz = function(cil){
+  if(!cil || !cil.utek || cil.kind !== "kral" || !UTEK.jde(cil)) return ublizPredUtekem.apply(this, arguments);
+  const p = {stav: cil.stav, cil: cil.cil, cilE: cil.cilE, hlavniCil: cil.hlavniCil, hlidka: cil.hlidka}, r = ublizPredUtekem.apply(this, arguments); if(!cil.mrtvy && cil.stav === "utok") Object.assign(cil, p); return r;
+};
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -59843,7 +59882,8 @@ VERZE = "v158";
 /* v168 – ÚTOČ SE MNOU I PŘES MOŘE: spojenec se nalodí a pluje za hráčovou armádou (p80). */
 /* v169 – ČISTÉ LODĚ: loď pro vojáky sama připluje ke břehu, víc lodí naráz, vystupuje se na břeh u lodi (p86); nikdo neposkakuje z vody (p23), lodě nestojí na sobě (p83). */
 /* v170 – SPOJENEC PÍŠE (p88), král bota nejdřív spočítá bitvu (p82), boti stavějí tábory (p87), nezačatá stavba je plánek (p89), ztráty se hlásí (p90) a vesničan čeká u vzdálené stavby (p48), kratší film s opevněním (p52). */
-VERZE = "v170";
+/* v171 – MAJÁK JEN NA BŘEHU MOŘE (p84), KRÁL NA ÚTĚKU SE NEOTÁČÍ ZA KAŽDOU RANOU (p91). */
+VERZE = "v171";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
