@@ -37720,7 +37720,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
-    • <b>🤖 Úrovně počítačů se opravdu liší</b> – 😴 má pár vesničanů a vojáků a dlouho váhá, 💀 má víc radnic, obrovské město a stovku vojáků. Pořád hrají poctivě, nic nedostanou zadarmo<br>
+    • <b>⛺ Tábor i u hradu daleko od domova</b> – překáží mu jen tvoje hlavní město<br>• <b>🤖 Úrovně počítačů se opravdu liší</b> – 😴 má pár vesničanů a vojáků a dlouho váhá, 💀 má víc radnic, obrovské město a stovku vojáků. Pořád hrají poctivě, nic nedostanou zadarmo<br>
     • <b>👑 Král opravdu uteče</b> – když ho pošleš pryč, doběhne tam, i když na něj cestou střílejí. Teprve v cíli se zase brání<br>
     • <b>💡 Maják jen k moři</b> – postavíš ho jenom na břehu moře, u řeky nebo jezera ne<br>
     • <b>🤝 Spojenec ti píše</b> – počítač ve tvém týmu si řekne o pomoc, pozve tě do boje nebo poprosí o jídlo. Stačí jedno kliknutí<br>
@@ -57967,7 +57967,7 @@ Object.assign(BUD, {
   majak: {jm: "Maják", hp: 900, r: 26, vel: 118, cena: {drevo: 100, zelezo: 80}, cas: 28, cvici: [],
     popis: "Staví se jenom na břehu moře. Vidí ze všeho nejdál a v noci krásně svítí. Lodě ani armáda se k tobě potají nedostanou."},
   tabor: {jm: "Vojenský tábor", hp: 700, r: 42, vel: 112, cena: {drevo: 120}, cas: 20, cvici: ["vojak", "lukostrelec"],
-    popis: "Stany daleko od domova. Cvičí jenom BOJOVNÍKY a LUČIŠTNÍKY rovnou tam, kde je potřebuješ. Nejde postavit blízko tvého města."}
+    popis: "Stany daleko od domova. Cvičí jenom BOJOVNÍKY a LUČIŠTNÍKY rovnou tam, kde je potřebuješ. Nejde postavit blízko tvého hlavního města, ale u hradu nebo domků někde daleko klidně ano."}
 });
 Object.assign(IKONA_BUDOVY, {most: "🌉", majak: "💡", tabor: "⛺"});
 Object.assign(DOHLED, {most: 230, majak: 920, tabor: 280, jizdnistrelec: 280, ohnivalod: 290});
@@ -58079,7 +58079,17 @@ maBudovu = function(side, kind){ if(kind === "majak" && !BREH.ma()) return false
    ============================================================ */
 const TABOR = {
   DALEKO: 760, DOMOV: new Set(["radnice", "domek", "hrad", "kasarna", "staj", "kostel", "divsveta"]),
-  blizko(side, x, y){ return G.budovy.some(b => b.side === side && !b.mrtvy && this.DOMOV.has(b.kind) && dist2(b.x, b.y, x, y) < this.DALEKO); }
+  KROK: 450, pam: {},
+  /* v173: „kdyz si postavis hrad uplne jinde nez u sve zakladny, nemuzes tam postavit kemp" – domov je jen HLAVNÍ město:
+     nejstarší radnice a domy, které na ni navazují (dům od domu nejvýš KROK). Hrad či domky daleko odtud tábor neruší. */
+  mesto(side){
+    const p = this.pam[side]; if(p && p.B === G.budovy && p.n === G.budovy.length && Math.abs(G.cas-p.t) < .5) return p.M;
+    const D = G.budovy.filter(b => b.side === side && !b.mrtvy && this.DOMOV.has(b.kind)), M = []; let s = null;
+    for(const b of D) if(!s || (b.kind === "radnice") > (s.kind === "radnice") || (b.kind === "radnice") === (s.kind === "radnice") && b.id < s.id) s = b;
+    if(s){ let zb = D.filter(b => b !== s); M.push(s); for(let i = 0; i < M.length; i++) zb = zb.filter(b => { if(dist2(b.x, b.y, M[i].x, M[i].y) >= this.KROK) return true; M.push(b); return false; }); }
+    this.pam[side] = {B: G.budovy, n: G.budovy.length, t: G.cas, M}; return M;
+  },
+  blizko(side, x, y){ return this.mesto(side).some(b => !b.mrtvy && dist2(b.x, b.y, x, y) < this.DALEKO); }
 };
 /* v171: „at majak muzes postavit jenom u brehu more" – moře je velká voda (skoro třetina mapy a víc), řeka a jezero se nepočítají */
 const BREH = {
@@ -58101,7 +58111,7 @@ mistoVolne = function(kind, x, y){
 const postavPredNovymi = postav;
 postav = function(x, y){
   if(G.stavim === "most"){ const p = MOSTY.proc(x, y); if(p){ zvuk("chyba"); zprava(p, "zle"); return; } const s = MOSTY.najdi(x, y); x = s.x; y = s.y; }
-  else if(G.stavim === "tabor" && TABOR.blizko(G.ja, x, y)){ zvuk("chyba"); zprava("⛺ Tady jsi ještě moc blízko svého města. Vojenský tábor postav dál, třeba na půl cesty k nepříteli.", "zle"); return; }
+  else if(G.stavim === "tabor" && TABOR.blizko(G.ja, x, y)){ zvuk("chyba"); zprava("⛺ Tady jsi ještě moc blízko svého hlavního města. Vojenský tábor postav dál, třeba na půl cesty k nepříteli.", "zle"); return; }
   else if(G.stavim === "majak" && !BREH.uMore(x, y)){ zvuk("chyba"); zprava("💡 Maják patří k moři! Postav ho na břehu, kousek od vody.", "zle"); return; }
   return postavPredNovymi(x, y);
 };
@@ -59889,7 +59899,7 @@ VERZE = "v158";
 /* v170 – SPOJENEC PÍŠE (p88), král bota nejdřív spočítá bitvu (p82), boti stavějí tábory (p87), nezačatá stavba je plánek (p89), ztráty se hlásí (p90) a vesničan čeká u vzdálené stavby (p48), kratší film s opevněním (p52). */
 /* v171 – MAJÁK JEN NA BŘEHU MOŘE (p84), KRÁL NA ÚTĚKU SE NEOTÁČÍ ZA KAŽDOU RANOU (p91). */
 /* v172 – ÚROVNĚ BOTŮ DÁL OD SEBE (tabulka MOZEK.UM v p79). */
-VERZE = "v172";
+VERZE = "v173";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
