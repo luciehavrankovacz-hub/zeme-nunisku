@@ -37720,6 +37720,7 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🤖 Úrovně počítačů se opravdu liší</b> – 😴 má pár vesničanů a vojáků a dlouho váhá, 💀 má víc radnic, obrovské město a stovku vojáků. Pořád hrají poctivě, nic nedostanou zadarmo<br>
     • <b>👑 Král opravdu uteče</b> – když ho pošleš pryč, doběhne tam, i když na něj cestou střílejí. Teprve v cíli se zase brání<br>
     • <b>💡 Maják jen k moři</b> – postavíš ho jenom na břehu moře, u řeky nebo jezera ne<br>
     • <b>🤝 Spojenec ti píše</b> – počítač ve tvém týmu si řekne o pomoc, pozve tě do boje nebo poprosí o jídlo. Stačí jedno kliknutí<br>
@@ -56731,12 +56732,13 @@ modelLod = function(t, civK, c, s, kind){
 const MOZEK = {
   /*         jak často přemýšlí · vesničanů · vojáků v míru · nejmíň do útoku · nejvíc vojáků · rozmyšlená před 1. útokem · pauza mezi útoky */
   UM: [
-    {krok:6,   ves:9,  mir:4,  min:6,  max:14, cekej:150, pauza:190, stavby:1, kas:1, pole:2, um:0},
-    {krok:4.5, ves:13, mir:6,  min:8,  max:20, cekej:110, pauza:150, stavby:1, kas:1, pole:3, um:1},
-    {krok:3,   ves:19, mir:9,  min:11, max:34, cekej:75,  pauza:110, stavby:2, kas:2, pole:4, um:2},
-    {krok:2,   ves:26, mir:13, min:15, max:50, cekej:50,  pauza:80,  stavby:3, kas:2, pole:5, um:3},
-    {krok:1.3, ves:34, mir:18, min:18, max:75, cekej:30,  pauza:55,  stavby:4, kas:3, pole:7, um:4},
-    {krok:.9,  ves:42, mir:24, min:22, max:110,cekej:15,  pauza:38,  stavby:5, kas:4, pole:8, um:5}
+    /* v172: „u tech botu tam skoro nejsou zadne rozdili“ – úrovně jsou dál od sebe. nova = pauza mezi novými vesničany (lenošní boti), kasOd = s kolika vesničany staví kasárna, radnic = kolik radnic */
+    {krok:7,   ves:8,  mir:3,  min:5,  max:10, cekej:180, pauza:220, stavby:1, kas:1, pole:2, um:0, nova:34, kasOd:8,  radnic:1},
+    {krok:4.8, ves:12, mir:5,  min:8,  max:18, cekej:120, pauza:160, stavby:1, kas:1, pole:3, um:1, nova:19, kasOd:9,  radnic:1},
+    {krok:3,   ves:19, mir:9,  min:11, max:34, cekej:75,  pauza:110, stavby:2, kas:2, pole:4, um:2, nova:13, kasOd:10, radnic:1},
+    {krok:2,   ves:27, mir:14, min:15, max:50, cekej:48,  pauza:78,  stavby:3, kas:3, pole:6, um:3, nova:0,  kasOd:11, radnic:1},
+    {krok:1.4, ves:35, mir:21, min:20, max:72, cekej:28,  pauza:55,  stavby:4, kas:3, pole:7, um:4, nova:0,  kasOd:12, radnic:1},
+    {krok:.8,  ves:46, mir:36, min:32, max:120,cekej:12,  pauza:34,  stavby:6, kas:5, pole:10,um:5, nova:0,  kasOd:13, radnic:3}
   ],
   /* povahy – každý bot si na začátku jednu vylosuje, takže nehrají stejně */
   POVAHY: {
@@ -56840,11 +56842,11 @@ const MOZEK = {
     const P = this.POVAHY[m.povaha]||this.POVAHY.hospodar, R = H.res, W = [], z = ZAKL[si], k = x => s.k[x]||0, h = x => s.h[x]||0, N = s.ves.length;
     if(G.cas > m.chutKdy){ m.chutKdy = G.cas+200+Math.random()*200; for(const q in m.chut) m.chut[q] = (Math.random()-.5)*16; }     // časem dostane chuť na něco jiného
     const znepr = !!m.prikaz || Object.keys(m.vi).some(i => m.vi[i] && G.hraci[i] && !G.hraci[i].porazen && jeNepritel(si, +i)), valka = m.hrozba && m.hrozba.length > 0;
-    const limit = limitJednotek(), cilVes = Math.min(Math.round(U.ves*P.ves), Math.round(limit*.45), m.vesStrop||999), pop = H.pop+s.frn, volno = H.popMax-pop;
+    const limit = limitJednotek(), cilVes = Math.min(Math.round(U.ves*(1+(P.ves-1)*.35)), Math.round(limit*(U.um > 4 ? .46 : .42)), m.vesStrop||999), pop = H.pop+s.frn, volno = H.popMax-pop;
     /* když má v klidu plné sklady, nenechá je ležet: zvětší armádu a postaví další domy */
     const kb = U.um >= 3 ? .62 : 1, bohaty = R.jidlo > 350*kb && R.drevo > 400*kb && R.zelezo > 250*kb && R.zlato > 300*kb; if(bohaty) m.bohat = Math.min((m.bohat||0)+U.krok/[12, 10, 7, 5, 3.5, 2.5][U.um], U.max*(U.um >= 2 ? 1 : .6)); if(m.dar) m.dar = Math.max(0, m.dar-U.krok*.02);
     const daroval = m.darDo > G.cas && m.darDo < G.cas+200;                                    // spojenec poslal suroviny → hned z nich bude armáda
-    const cilVoj = Math.min(Math.round((znepr ? U.max : U.mir*P.mir+(m.bohat||0))+(m.dar||0)), Math.max(4, limit-cilVes-8)), armada = s.voj.length+(s.fr.vojak||0)+(s.fr.lukostrelec||0)+(s.fr.kopijnik||0)+(s.fr.jezdec||0)+(s.fr.jizdnistrelec||0)+(s.fr.slon||0);
+    const cilVoj = Math.min(Math.round((znepr ? U.max : U.mir*(1+(P.mir-1)*.45)+(m.bohat||0))+(m.dar||0)), Math.max(4, limit-cilVes-8)), armada = s.voj.length+(s.fr.vojak||0)+(s.fr.lukostrelec||0)+(s.fr.kopijnik||0)+(s.fr.jezdec||0)+(s.fr.jizdnistrelec||0)+(s.fr.slon||0);
     const dum = (kind, p, kde) => { if(maBudovu(si, kind) && BUD[kind]) W.push({b: kind, p: p+(m.chut[kind]||0)*(p < 85 ? 1 : 0)+((P.s||{})[kind]||0)*(p < 85 ? 1 : 0), cena: cenaBudovy(kind, si), kde}); };
     const rozdel = s.B.filter(b => !b.hotova), staviSe = kind => rozdel.some(b => b.kind === kind);
 
@@ -56853,7 +56855,8 @@ const MOZEK = {
     const potrDomu = 2+Math.ceil((h("radnice")+h("kasarna")+h("staj")+h("hrad"))*(U.um >= 3 ? 1.6 : 1));
     if(H.popMax < limit && volno+rozdel.reduce((a, b) => a+(b.popPlus||0), 0) <= potrDomu) dum("domek", volno <= 1 ? 125 : 104);
     /* vesničané */
-    if(N+(s.fr.vesnican||0) < cilVes) for(const b of s.B) if(b.kind === "radnice" && b.hotova && b.fronta.length < (U.um >= 3 ? 2 : 1)) W.push({j: "vesnican", kde: b, p: N < 9 ? 118 : 90, cena: cenaJednotky("vesnican", si)});
+    if(U.radnic > k("radnice") && h("radnice") && N >= 13*k("radnice") && cilVes-N > 7 && !staviSe("radnice") && !valka) dum("radnice", 91);      // v172: nejsilnější boti mají víc radnic, a tak jim lidé přibývají rychleji
+    if(N+(s.fr.vesnican||0) < cilVes && !(m.vesKdy > G.cas && N > 3)) for(const b of s.B) if(b.kind === "radnice" && b.hotova && b.fronta.length < (U.um >= 3 ? 2 : 1)) W.push({j: "vesnican", kde: b, p: N < 9 ? 118 : 90, cena: cenaJednotky("vesnican", si)});
     /* jídlo */
     const zver = G.zdroje.filter(q => q.typ === "jidlo" && !q.mrtvy && dist2(q.x, q.y, z.x, z.y) < 620 && this.znaMisto(si, q.x, q.y));
     if(!k("mlyn") && (N >= 6 || !zver.length)) dum("mlyn", 97);
@@ -56864,8 +56867,8 @@ const MOZEK = {
     /* sklad k surovině, kam se chodí daleko */
     if(m.dalekoOd && k("sklad") < 6 && !staviSe("sklad")) dum("sklad", 94, m.dalekoOd);
     /* vojenské a ostatní domy */
-    if(k("kasarna") < 1 && (N >= [8, 10, 9, 8, 7, 6][obtH(si)] || znepr)) dum("kasarna", 88);
-    else if(k("kasarna") < U.kas && N >= 13 && znepr) dum("kasarna", 62);
+    if(k("kasarna") < 1 && (N >= U.kasOd || znepr)) dum("kasarna", 88);
+    else if(k("kasarna") < U.kas && N >= 13 && (znepr || U.um >= 4 && N >= 13+k("kasarna")*9)) dum("kasarna", 62);
     if(!k("staj") && N >= 9 && h("kasarna")) dum("staj", 58);
     if(!k("kostel") && N >= 11 && h("mlyn") && h("kasarna")) dum("kostel", 50);
     /* surovina v okolí došla → tržiště je najednou nejdůležitější (jinak by se zasekl) */
@@ -56875,7 +56878,7 @@ const MOZEK = {
     /* ostrov bez cesty k soupeřům → bude potřebovat přístav */
     if(!m.chcePristav && N >= 12 && h("kasarna") && TEREN.pripraven && TEREN.jeVoda){ let ven = null, po = 0; G.hraci.forEach((q, i) => { if(!jeNepritel(si, i) || q.porazen || !ZAKL[i]) return; if(this.dojde(z, ZAKL[i])) po = 1; else ven = ven||{x: ZAKL[i].x, y: ZAKL[i].y}; }); if(ven && !po){ m.chcePristav = ven; m.morem = 1; } else if(U.um >= 2 && N >= 18){ const q = FLOTILA.moreUDomu(si, m); if(q) m.chcePristav = {x: q.x, y: q.y}; } }
     const vezi = Math.min(Math.max(0, (OBTIZNOSTI[obtH(si)].veze||0)+P.vez), znepr ? 9 : 1+Math.floor(G.cas/150));
-    if(k("vez") < vezi && N >= 9 && !staviSe("vez") && h("kasarna")) dum("vez", m.zle.length || znepr ? 76 : 46);
+    if(k("vez") < vezi && N >= (U.um >= 4 && !m.zle.length ? 17 : 9) && !staviSe("vez") && h("kasarna")) dum("vez", m.zle.length || znepr ? 76 : 46);
     if(!k("hrad") && N >= 14 && h("kasarna") && U.um >= 1) dum("hrad", 56);
     const zdi = znepr ? this.znameBudovy(si).filter(b => BUD[b.kind].zed || b.kind === "vez" || b.kind === "hrad").length : 0;
     if(!k("dilna") && N >= 12 && h("kasarna") && (zdi >= 2 || U.um >= 3 && znepr)) dum("dilna", 60);
@@ -56891,16 +56894,17 @@ const MOZEK = {
       const L = (BUD[b.kind].cvici||[]).filter(q => smes[q] > 0 && maJednotku(si, q)); if(!L.length) continue;
       let nej = L[0]; for(const q of L) if(smes[q] > smes[nej]) nej = q;
       if(b.kind === "staj" && smes[nej] < .25 && armada > 5) continue;
-      W.push({j: nej, kde: b, p: valka ? 122 : (daroval ? 100 : znepr ? 80 : 60)+smes[nej]*2, cena: cenaJednotky(nej, si)});
+      W.push({j: nej, kde: b, p: valka ? 122 : (daroval ? 100 : U.um >= 3 && armada < N*.34 ? 91 : znepr ? 80 : 60)+smes[nej]*2, cena: cenaJednotky(nej, si)});
     }
     const cvic = (kind, dom, max, p) => { if(maJednotku(si, kind) && h(dom)){ const b = s.B.find(q => q.kind === dom && q.hotova && q.fronta.length < 2), n = {hrdina: s.str.length, mnich: s.mni.length}[kind]; if(b && (n == null ? s.stroj.filter(q => q.kind === kind).length : n)+(s.fr[kind]||0) < max) W.push({j: kind, kde: b, p, cena: cenaJednotky(kind, si)}); } };
     cvic("hrdina", "hrad", U.um >= 3 ? 2 : 1, 57); { const kr = s.kral && s.kral.hp < s.kral.maxHp*.6; cvic("mnich", "kostel", (U.um >= 3 ? 3 : (U.um >= 1 ? 2 : 1))+(kr ? 1 : 0), kr ? 88 : 52); if(kr && !k("kostel")) m.chut.kostel = 34; }     // raněný král potřebuje mnicha
     if(znepr && (zdi || U.um >= 3)){ cvic("beranidlo", "dilna", U.um >= 3 ? 2 : 1, 66); if(U.um >= 2) cvic("trebuchet", "dilna", U.um >= 4 ? 3 : 1, zdi > 2 ? 68 : 54); }
 
-    MESTO.vymen(si, H, m, s, U, armada, znepr ? Math.min(U.max+(m.dar||0), limit*.72) : Math.min(U.mir*P.mir+(m.bohat||0)+(m.dar||0), limit*.6), limit, valka);
+    MESTO.vymen(si, H, m, s, U, armada, znepr ? Math.min(U.max+(m.dar||0), limit*.72) : Math.min(U.mir*(1+(P.mir-1)*.45)+(m.bohat||0)+(m.dar||0), limit*.6), limit, valka);
     /* utrácení: důležité věci mají přednost a na drahé se šetří */
     W.sort((a, b) => b.p-a.p); const zb = Object.assign({}, R), chci = {jidlo:0, drevo:0, zelezo:0, zlato:0}; let domu = 0, stav = rozdel.length, n = 0;
     for(const w of W){
+      if(w.b && (m.nejde||{})[w.b] > G.cas) continue;                                          // v172: na dům, který teď není kam dát, se nešetří – suroviny jdou na vojáky
       if(n++ < 6) for(const q in w.cena) chci[q] += w.cena[q];
       let ok = true; for(const q in w.cena) if(zb[q] < w.cena[q]) ok = false;
       if(ok && w.b) ok = domu < 1 && stav < U.stavby+(w.b === "domek" ? 1 : 0) && (!valka || w.p > 100 || w.b === "vez") && this.postav(si, H, m, s, w);
@@ -56920,6 +56924,7 @@ const MOZEK = {
   },
   cvic(si, H, s, b, kind){
     const c = cenaJednotky(kind, si); for(const q in c) H.res[q] -= c[q];
+    if(kind === "vesnican" && H.mozek) H.mozek.vesKdy = G.cas+(this.um(si).nova||0);
     b.fronta.push(kind); if(b.fronta.length === 1) b.vyrobaCas = JED[kind].cas; s.frn++; s.fr[kind] = (s.fr[kind]||0)+1;
   },
   /* z čeho má být armáda: povaha + protiklad k tomu, co viděl u soupeře */
@@ -57085,7 +57090,7 @@ const MOZEK = {
     /* taktika podle toho, co má, co ví a co se mu minule povedlo */
     let sm = 0; for(const u of jde) sm += this.sila(u); let so = 0; const o = m.odhad[kdo]||{}; for(const k in o) if(JED[k] && !JED[k].nebojuje && !JED[k].stroj && k !== "vesnican" && k !== "kral") so += o[k]*Math.sqrt(JED[k].hp*JED[k].utok/JED[k].rychUtoku);
     so += this.sila({druh: "jednotka", kind: "kral", side: kdo, hp: JED.kral.hp})*[0, .3, .5, .6, .6, .6][U.um];      // král se brání jako patnáct vojáků
-    const kone = jde.filter(u => u.kind === "jezdec"), T = {}; const dost = jde.length >= U.min && (U.um < 1 || sm > so*(.75+U.um*.08));
+    const kone = jde.filter(u => u.kind === "jezdec"), T = {}; const dost = jde.length >= U.min && (U.um < 1 || sm > so*(U.um > 4 ? 1.4 : .75+U.um*.08));
     if(dost){ T.hlavni = 1; if(U.um >= 3 && jde.length >= 16) T.klesta = .9; if(U.um >= 2 && m.kral && m.kral.i === kdo && G.cas-m.kral.t < 90 && sm > so*1.4) T.kral = 1.1; }
     if(kone.length >= 4 && U.um >= 2 && this.znameBudovy(si, kdo).length) T.najezd = dost ? .7 : .5;
     if(!Object.keys(T).length){ m.dalsi = G.cas+6; return; }
@@ -57131,7 +57136,7 @@ const MOZEK = {
     /* nepřátelé kolem party */
     let zlo = 0, dobro = 0, n = 0; for(const u of pesi) if(dist2(u.x, u.y, st.x, st.y) < 520) dobro += this.sila(u); for(const e of G.jednotky) if(!e.mrtvy && !e.naPalube && e.kind !== "pruzkumnik" && jeNepritel(si, e.side) && dist2(e.x, e.y, st.x, st.y) < 460){ zlo += this.sila(e); if(!JED[e.kind].nebojuje) n++; } for(const b of G.budovy) if(!b.mrtvy && jeNepritel(si, b.side) && dist2(b.x, b.y, st.x, st.y) < 380) zlo += this.sila(b);
     V.sily = " "+Math.round(dobro)+":"+Math.round(zlo); const kc = dist2(st.x, st.y, V.kam.x, V.kam.y);
-    if(U.um >= 1 && V.faze !== "sraz" && zlo > 60 && dobro < zlo*(V.tak === "najezd" ? .8 : [0, .3, .42, .5, .55, .6][U.um])){ this.domu(si, m, s, "ustup"); return; }
+    if(U.um >= 1 && V.faze !== "sraz" && zlo > 60 && dobro < zlo*(V.tak === "najezd" ? .8 : [0, .3, .42, .5, .55, .72][U.um])){ this.domu(si, m, s, "ustup"); return; }
     if(V.tak === "najezd" && (L.length < V.n0*.6 || V.faze === "boj" && G.cas-V.ft > 45)){ this.domu(si, m, s, "najezd"); return; }
     if(V.faze === "sraz"){
       const f0 = {x: V.kam.x-z.x, y: V.kam.y-z.y}, d = Math.hypot(f0.x, f0.y)||1, f = {x: f0.x/d, y: f0.y/d}, c = TABORY.sraz(si, m, s, V, L)||m.sraz||z; let bliz = 0; for(const u of L) if(dist2(u.x, u.y, c.x, c.y) < 230) bliz++;
@@ -57922,7 +57927,7 @@ body.mobil #surOkno button{font-size:12px;padding:6px 6px}body.mobil #surOkno .r
 
 /* ============ D) MĚSTO A ARMÁDA BOTŮ ============ */
 const MESTO = {
-  STROP: [15, 21, 34, 52, 68, 85], MIN_VES: [9, 11, 13, 15, 17, 18],
+  STROP: [12, 18, 32, 52, 70, 92], MIN_VES: [8, 11, 13, 16, 20, 24],
   strop(um){ return Math.round(this.STROP[um]*(G.hraci.length > 4 ? .72 : 1)); },
   VAHY: {kasarna: 1, vez: 1.2, staj: .7, hrad: .42, pole: .9, kostel: .34, trziste: .28, dilna: .34, mlyn: .26, radnice: .26, pristav: .4},
   /* co by městu ještě slušelo */
@@ -59883,7 +59888,8 @@ VERZE = "v158";
 /* v169 – ČISTÉ LODĚ: loď pro vojáky sama připluje ke břehu, víc lodí naráz, vystupuje se na břeh u lodi (p86); nikdo neposkakuje z vody (p23), lodě nestojí na sobě (p83). */
 /* v170 – SPOJENEC PÍŠE (p88), král bota nejdřív spočítá bitvu (p82), boti stavějí tábory (p87), nezačatá stavba je plánek (p89), ztráty se hlásí (p90) a vesničan čeká u vzdálené stavby (p48), kratší film s opevněním (p52). */
 /* v171 – MAJÁK JEN NA BŘEHU MOŘE (p84), KRÁL NA ÚTĚKU SE NEOTÁČÍ ZA KAŽDOU RANOU (p91). */
-VERZE = "v171";
+/* v172 – ÚROVNĚ BOTŮ DÁL OD SEBE (tabulka MOZEK.UM v p79). */
+VERZE = "v172";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
