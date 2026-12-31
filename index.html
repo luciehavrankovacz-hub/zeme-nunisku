@@ -37709,7 +37709,7 @@ function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
     • <b>🏰 Počítače stavějí hradby</b> – i boti si teď obeženou město zdí s branami, díry po útoku zase zazdí a na jejich hrad budeš potřebovat beranidla<br>
     • <b>👑 Král má tvoji barvu</b> – svítí mu v meči, v žezle i na koruně, takže ho zepředu hned poznáš<br>
-    • <b>🌉 Most po kouskách</b> – staví se jako hradby: táhni od břehu, dokud nedosáhneš na druhou pevninu. Platí se každý kousek<br>
+    • <b>🌉 Most po kouskách</b> – staví se jako hradby: táhni od břehu, dokud nedosáhneš na druhou pevninu. Čím delší most, tím dražší každý další kousek<br>
     • <b>🗼 Hradby plné věží</b> – Obehnat město teď přidá dvě věže ke každé bráně a další kolem dokola. Další klik doplní, co chybí, a opraví poškozené kusy<br>
     • <b>🗺️ Sedm válečných map</b> – podle opravdových bitev: Soutěska tří set, Dračí hřbet, Tři brody, Koloseum, Skalní pevnosti, Den vylodění a Bitva u Slavkova. Všichni mají na začátku stejné podmínky a skálou se neprojde<br>
     • <b>⚔️ Král i jeho strážce pořádně bojují</b> – seknou každého, na koho dosáhnou, i když se na ně vrhne celý dav nebo zrovna běží domů<br>
@@ -57983,8 +57983,8 @@ obnovSvet = function(S){ const r = obnovSvetPredSilou.apply(this, arguments); if
    ============================================================ */
 KINDY.push("most", "majak", "tabor", "jizdnistrelec", "ohnivalod");          // čísla po síti – nové druhy zase jen na konec!
 Object.assign(BUD, {
-  most: {jm: "Most", hp: 420, r: 22, vel: 60, cena: {drevo: 50, zelezo: 20}, cas: 7, cvici: [], plocha: 1,
-    popis: "Přes VELKOU vodu. Staví se po kouskách jako hradby: táhni od břehu, dokud nedosáhneš na druhou pevninu. Cena je za KAŽDÝ kousek! Přejde po něm celá armáda, ale i nepřátelé. Každý kousek jde zbořit, a kdo na něm stojí, spadne do vody."},
+  most: {jm: "Most", hp: 420, r: 22, vel: 60, cena: {drevo: 100, zelezo: 40}, cas: 7, cvici: [], plocha: 1,
+    popis: "Přes VELKOU vodu. Staví se po kouskách jako hradby: táhni od břehu, dokud nedosáhneš na druhou pevninu. Čím delší most, tím dražší je každý další kousek! Přejde po něm celá armáda, ale i nepřátelé. Každý kousek jde zbořit, a kdo na něm stojí, spadne do vody."},
   majak: {jm: "Maják", hp: 900, r: 26, vel: 118, cena: {drevo: 100, zelezo: 80}, cas: 28, cvici: [],
     popis: "Staví se jenom na břehu moře. Vidí ze všeho nejdál a v noci krásně svítí. Lodě ani armáda se k tobě potají nedostanou."},
   tabor: {jm: "Vojenský tábor", hp: 700, r: 42, vel: 112, cena: {drevo: 120}, cas: 20, cvici: ["vojak", "lukostrelec"],
@@ -59615,7 +59615,7 @@ SYNC.provedCizi = function(m){
 /* ---------- náhled: průhledná zeď i se spoji, u myši počet a cena ---------- */
 ZDI.cedulka = function(B, kind){
   let d = this.ced; if(!B){ if(d) d.style.display = "none"; return; } if(!d){ d = this.ced = document.createElement("div"); d.id = "zdiCena"; d.style.cssText = "position:fixed;z-index:60;pointer-events:none;padding:4px 9px;border-radius:8px;background:rgba(30,20,8,.86);border:1px solid #b98b3a;color:#ffe9b8;font:600 14px Georgia,serif;white-space:nowrap"; document.body.appendChild(d); }
-  const c = cenaBudovy(kind, G.ja), n = B.length, H = MY(); let t = n > 1 ? (kind === "most" ? "🌉 " : "🧱 ")+n+"  " : "", ok = n > 0; for(const s in c) if(c[s] > 0){ const mam = H.res[s] >= c[s]*n; ok = ok && mam; t += (mam ? "" : "❗")+IKONA[s]+" "+c[s]*n+"  "; } if(!n) t = "🚫"; d.textContent = t.trim(); d.style.borderColor = ok ? "#b98b3a" : "#ff6a4a"; d.style.display = "block";
+  const c = cenaBudovy(kind, G.ja), n = B.length, H = MY(); let t = n > 1 ? (kind === "most" ? "🌉 " : "🧱 ")+n+"  " : "", ok = n > 0; const C = kind === "most" ? MOSTY.ucet(G.ja, B).celkem : null; for(const s in c) if(c[s] > 0){ const v = C ? C[s]||0 : c[s]*n, mam = H.res[s] >= v; ok = ok && mam; t += (mam ? "" : "❗")+IKONA[s]+" "+v+"  "; } if(!n) t = "🚫"; d.textContent = t.trim(); d.style.borderColor = ok ? "#b98b3a" : "#ff6a4a"; d.style.display = "block";
   const w = d.offsetWidth, p = this.prst, X = p ? p.x : mys.x, Y = p ? p.y : mys.y; d.style.left = klam(p ? X-w/2 : X+18, 4, innerWidth-w-4)+"px"; d.style.top = klam(Y-(p ? 74 : 34), 4, innerHeight-60)+"px"; if(!p && JE_MOBIL) d.style.display = "none";
 };
 /* na dotyku je cedulka nad prstem */
@@ -60238,17 +60238,27 @@ MOSTY.proc = function(x, y){
 MOSTY.najdi = function(x, y){ const b = this.body(x, y, x, y, G.ja).find(b => b.ok); return b ? {x: b.x, y: b.y, L: 40} : null; };
 const mistoVolnePredKousky = mistoVolne;
 mistoVolne = function(kind, x, y){ if(kind !== "most") return mistoVolnePredKousky.apply(this, arguments); return TEREN.pripraven && MOSTY.body(x, y, x, y, G.ja).some(b => b.ok); };
+/* ---------- cena: čím delší most, tím dražší další kousek ----------
+   první stojí základ a každý další o pětinu základu víc; délka = všechny kousky, které spolu drží (i rozestavěné) */
+MOSTY.poradi = function(side, a, b, M){
+  const sl = TEREN.sl, V = new Set(), F = [b*sl+a]; for(let h = 0; h < F.length; h++) for(const [p, q] of this.S8){ const j = F[h]+q*sl+p, o = M.get(j); if(!o || V.has(j) || o !== 1 && jeNepritel(side, o.side)) continue; V.add(j); F.push(j); } return V.size+1;
+};
+MOSTY.cenik = function(side, n){ const c = cenaBudovy("most", side), o = {}; for(const s in c) o[s] = Math.round(c[s]*(1+(n-1)*.2)/5)*5; return o; };
+/* kolik stojí celá řada a na kolik kousků z ní vystačí suroviny */
+MOSTY.ucet = function(side, B){
+  const M = this.kusy(), H = G.hraci[side], C = {}, P = {}; let n = 0, dost = true, prvni = null; for(const b of B){ const x = Math.floor(b.x/40), y = Math.floor(b.y/40), c = this.cenik(side, this.poradi(side, x, y, M)); M.set(y*TEREN.sl+x, 1); prvni = prvni||c; for(const s in c){ C[s] = (C[s]||0)+c[s]; if(C[s] > H.res[s]) dost = false; } if(dost){ n++; Object.assign(P, C); } } return {celkem: C, kolik: n, plati: P, prvni: prvni||this.cenik(side, 1)};
+};
 /* ---------- položení ---------- */
 MOSTY.poloz = function(side, P, stav){
-  const H = G.hraci[side], cena = cenaBudovy("most", side), M = this.kusy(), S = this.moje(side), N = [];
-  for(const [x, y] of P.slice(0, this.NEJ)){ const a = Math.floor(x/40), b = Math.floor(y/40); if(!this.volno(a, b, M) || !this.opora(a, b, M, S, side)) continue; if(Object.keys(cena).some(s => H.res[s] < cena[s])){ N.drahe = 1; break; } for(const s in cena) H.res[s] -= cena[s]; const q = pridejBudovu("most", side, a*40+20, b*40+20, false); M.set(b*TEREN.sl+a, q); N.push(q); }
+  const H = G.hraci[side], M = this.kusy(), S = this.moje(side), N = [];
+  for(const [x, y] of P.slice(0, this.NEJ)){ const a = Math.floor(x/40), b = Math.floor(y/40); if(!this.volno(a, b, M) || !this.opora(a, b, M, S, side)) continue; const cena = this.cenik(side, this.poradi(side, a, b, M)); if(Object.keys(cena).some(s => H.res[s] < cena[s])){ N.drahe = 1; break; } for(const s in cena) H.res[s] -= cena[s]; const q = pridejBudovu("most", side, a*40+20, b*40+20, false); M.set(b*TEREN.sl+a, q); N.push(q); }
   if(!N.length) return N; let L = stav.filter(u => u.kind === "vesnican" && !u.mrtvy && !u.naPalube && u.side === side); if(!L.length) L = ZDI.zednici(side, N[0], N.length > 5 ? 3 : 2); N.bez = !L.length;
   for(const u of L){ u.stav = "stav"; u.cilE = N[0]; u.hlidka = null; u.tezar = false; u.slotBId = null; u.rucniStop = false; } this.dej(L); return N;
 };
 MOSTY.slovo = n => n+(n === 1 ? " kousek" : n < 5 ? " kousky" : " kousků")+" mostu";
 const postavZedPredMostem = postavZed;
 postavZed = function(x1, y1, x2, y2){
-  if(G.stavim !== "most") return postavZedPredMostem.apply(this, arguments); const B = MOSTY.body(x1, y1, x2, y2, G.ja).filter(b => b.ok), cena = cenaBudovy("most", G.ja), H = MY(); let kolik = B.length; for(const s in cena) if(cena[s] > 0) kolik = Math.min(kolik, Math.floor(H.res[s]/cena[s]));
+  if(G.stavim !== "most") return postavZedPredMostem.apply(this, arguments); const B = MOSTY.body(x1, y1, x2, y2, G.ja).filter(b => b.ok), uc = MOSTY.ucet(G.ja, B), kolik = uc.kolik, cena = uc.prvni;
   const konec = () => { skryjNahledZdi(); R3.duchove.length = 0; ZDI.cedulka(null); if(JE_MOBIL) zrusStaveni(); };
   if(!B.length){ zvuk("chyba"); zprava(MOSTY.proc(x2, y2)||MOSTY.proc(x1, y1)||"🌉 Tady už most je.", "zle"); konec(); return; }
   if(!kolik){ zvuk("chyba"); blikni(cena); zprava("Chybí ti "+chybiText(cena)+"!", "zle"); konec(); zrusStaveni(); return; }
@@ -61602,7 +61612,7 @@ VERZE = "v158";
 /* v172 – ÚROVNĚ BOTŮ DÁL OD SEBE (tabulka MOZEK.UM v p79). */
 /* v174 – NAJÍT KRÁLE za 500 zlata v hradu, umí to i boti a jdou po něm (p92). */
 /* v176 – SKUPINY CTRL+ČÍSLO i na české klávesnici, řádka skupin (p96); kdo není vidět, počítá se v delších krocích (p97). */
-VERZE = "v181";
+VERZE = "v182";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
