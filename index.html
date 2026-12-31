@@ -35134,7 +35134,7 @@ function postavSvet(){
   /* Na Celé Zeměkouli všichni startují na Antarktidě (rozprostření podél
      jejího pobřeží) a pak si sami lodí doplují, kam chtějí – jinde po
      mapě zůstává generický seznam rohů/okrajů jako dřív. */
-  const pozice = (mapa.voda === "svet") ? ANTARKTIDA_POZICE : mapa.voda === "vlastni" ? VLASTNI.starty(G.hraci.length) : POZICE;
+  const pozice = (mapa.voda === "svet") ? ANTARKTIDA_POZICE : mapa.voda === "vlastni" ? VLASTNI.starty(G.hraci.length) : mapa.voda === "velky" ? OSTROV.starty(G.hraci.length, mapa) : POZICE;
   ZAKL = G.hraci.map((h,i)=>({x:pozice[i].x*SVET_W, y:pozice[i].y*SVET_H}));
 
   /* MOŘE A SKÁLY. Musí se udělat PRVNÍ, ať stromy ani rudy nevyrostou ve vodě.
@@ -35210,6 +35210,7 @@ function postavSvet(){
       }
     }
   }
+  if(mapa.voda === "velky") OSTROV.suroviny();                // ostrůvky kolem velkého ostrova (p101)
   if(mapa.stred){
     const kolik = Math.round(7 * Math.max(1, Math.sqrt((SVET_W*SVET_H)/(3600*2600))));
     for(let i=0;i<kolik;i++)
@@ -37703,9 +37704,14 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🏰 Počítače stavějí hradby</b> – i boti si teď obeženou město zdí s branami, díry po útoku zase zazdí a na jejich hrad budeš potřebovat beranidla<br>
+    • <b>👑 Král má tvoji barvu</b> – svítí mu v meči, v žezle i na koruně, takže ho zepředu hned poznáš<br>
+    • <b>⚔️ Král i jeho strážce pořádně bojují</b> – seknou každého, na koho dosáhnou, i když se na ně vrhne celý dav nebo zrovna běží domů<br>
+    • <b>🏝️ Pět nových map</b> – jeden velký okousaný ostrov uprostřed a kolem ostrůvky s pokladem: Okousaný, Drápatý, Srdce oceánu, Ledový kráter a Rozlomený<br>
+    • <b>👁️ Mapu vidíš předem</b> – obrázek při výběru je přesně ta mapa, která se bude hrát, i s kopci, řekami a místy hráčů. Nelíbí se ti? Klikni na 🎲 Jiná podoba<br>
     • <b>🧱 Úplně nové hradby</b> – táhni myší a zeď se sama napojí, obejde rudu, stromy v cestě padnou a dům nebo voda ji nahradí. U myši vidíš, kolik to stojí. Nepřítel skrz neprojde, musí ji prorazit<br>
     • <b>🚪 Brána do zdi</b> – klikni s ní rovnou na svoji zeď, sama se natočí (i šikmo). Ty a spojenci projdete, nepřítel nikdy. Klávesa R ji otočí<br>
-    • <b>🏰 Obehnat město</b> – jedno tlačítko u vesničana a postaví se zeď kolem celého města, i s branami a věžemi<br>
+    • <b>🏰 Obehnat město</b> – jedno tlačítko u vesničana a postaví se zeď kolem celého města, i s branami a věžemi. Když přistavíš domy venku, klikni znovu: zeď se k nim připojí<br>
     • <b>🔢 Skupiny jako v Age of Empires</b> – označ vojáky a dej Ctrl + 1 (až 9). Potom stačí kdykoliv zmáčknout 1 a jsou označení. Dvakrát 1 k nim skočí kamera, Shift + 1 je přidá k ostatním. Skupiny vidíš vlevo dole a jde na ně i kliknout. Na telefonu a Xboxu je na to tlačítko ➕<br>
     • <b>🧈 Plynulejší hra</b> – velká města počítačů už hru tolik nebrzdí<br>
     • <b>👀 Jen se dívat</b> – v SINGLEPLAYERu se křížkem odebereš ze hry a koukáš, jak hrají samy počítače (klidně osm). Klikni ve skóre na jméno a kamera k němu doletí. Hru jde i zastavit a uložit<br>
@@ -40374,7 +40380,7 @@ function kralSVG(civK, barva){
   <!-- žezlo -->
   <g>
     <path d="M78 42 V78" stroke="#8a5a2c" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="78" cy="38" r="6" fill="#f0c33c" stroke="#8a6410" stroke-width="1.6"/>
+    <circle cx="78" cy="38" r="6" fill="${bar}" stroke="#8a6410" stroke-width="1.6"/>
     <circle cx="76.4" cy="36.4" r="2" fill="#fff6cd" opacity=".9"/>
   </g>`;
 }
@@ -40871,6 +40877,7 @@ const TEREN = {
     }
 
     else if(typ === "vlastni") VLASTNI.teren(this);        // nakreslená mapa (p74)
+    else if(typ === "velky") OSTROV.teren(this, mapa);     // velký okousaný ostrov (p101)
 
     // skály (jdou i na mapy bez vody)
     const hor = mapa.hory || 0;
@@ -40895,7 +40902,7 @@ const TEREN = {
        jen malá, pevná (nezávislá na velikosti mapy) – dost na to, aby
        tam hráč nezačínal ve vodě, ale málo na to, aby to protrhlo celý
        oceán mezi kontinenty. */
-    const zakladRadius = (typ === "svet") ? 420 : typ === "vlastni" ? 300 : Math.min(SVET_W, SVET_H) * 0.135;
+    const zakladRadius = (typ === "svet") ? 420 : typ === "vlastni" ? 300 : typ === "velky" ? 280 : Math.min(SVET_W, SVET_H) * 0.135;
     ZAKL.forEach(z => kruh(z.x, z.y, zakladRadius, 0));
 
     this.spocitejOblasti();
@@ -42358,7 +42365,7 @@ kresliMapy = function(){
     cv.width = 104; cv.height = 52;
     nakresliNahled(cv, mp, i);
     d.appendChild(cv);
-    const znak = mp.voda ? (mp.voda === "svet" ? "🌍" : mp.voda === "ostrovy" ? "🏝️" : mp.voda === "tymove" ? "🏝️🤝"
+    const znak = mp.voda ? (mp.voda === "svet" ? "🌍" : mp.voda === "ostrovy" || mp.voda === "velky" ? "🏝️" : mp.voda === "tymove" ? "🏝️🤝"
                   : mp.voda === "rec" ? "🌊" : mp.voda === "okraj" ? "⛵" : "💧") : "";
     const hory = mp.hory ? "⛰️" : "";
     d.insertAdjacentHTML("beforeend",
@@ -45015,7 +45022,7 @@ function kresliVelkyNahled(){
   }
   const mp = MAPY[G.mapa];
   if(!mp) return;
-  const znak = mp.voda ? (mp.voda==="svet"?"🌍" : mp.voda==="ostrovy"?"🏝️" : mp.voda==="tymove"?"🏝️🤝"
+  const znak = mp.voda ? (mp.voda==="svet"?"🌍" : mp.voda==="ostrovy"||mp.voda==="velky"?"🏝️" : mp.voda==="tymove"?"🏝️🤝"
                 : mp.voda==="rec"?"🌊" : mp.voda==="okraj"?"⛵" : "💧") : "🌿";
   vel.innerHTML =
     `<canvas width="300" height="150" style="border-radius:5px;border:1.5px solid rgba(90,60,20,.4);flex:none"></canvas>
@@ -46101,7 +46108,7 @@ updJednotku = function(e, dt){
           }
         }else if(e.stav === "utok" && e.cilE && !e.cilE.mrtvy
                  && dist2(e.x, e.y, kral.x, kral.y) > ZTRACENA_HONICKA){
-          e.stav = "jdi"; e.cilE = null; e.cil = { x: kral.x, y: kral.y };
+          e.stav = "jdi"; e.cilE = null; e.cil = e.domuC = { x: kral.x, y: kral.y };      // v178: domů se jde bez zastavování (p102)
         }
       }
     }
@@ -46147,7 +46154,7 @@ function posliKKrali(jednotky, side){
   if(!kral) return;
   jednotky.forEach(u => {
     u.stav = "jdi"; u.cilE = null; u.hlidka = null; u.strazCd = 0;
-    u.cil = { x: kral.x + nah(-40, 40), y: kral.y + nah(-40, 40) };
+    u.cil = u.domuC = { x: kral.x + nah(-40, 40), y: kral.y + nah(-40, 40) };
   });
 }
 const provedCiziPredStrazcem = SYNC.provedCizi.bind(SYNC);
@@ -47912,7 +47919,7 @@ void promen(out vec3 P, out vec3 N){
 #ifdef LATKY3D
   vTex = vec4(aTex.xyz/16.0, aTex.w); vOt = vec2(cos(iB.x), sin(iB.x));
 #endif
-  vZnak = vec4(zas, step(0.25, aBarva.a)*(1.0 - tym), zlato > 3.5 ? 3.0 : 0.0, aBarva.a > 0.3 && aBarva.a < 0.4 ? 1.5 : (aBarva.a > 0.15 && aBarva.a < 0.25 ? 0.0 : 1.0));   /* 1.5 = svítící runy, 0 = kov */
+  vZnak = vec4(zas, step(0.25, aBarva.a)*(1.0 - tym), zlato > 3.5 ? 3.0 : 0.0, aBarva.a > 0.3 && aBarva.a < 0.4 || aBarva.a > 0.8 && aBarva.a < 0.9 ? 1.5 : (aBarva.a > 0.15 && aBarva.a < 0.25 ? 0.0 : 1.0));   /* 1.5 = svítící runy, 0 = kov */
   vSvet = P;
 }
 `;
@@ -48200,7 +48207,7 @@ class Tvar {
     const r = (hex>>16 & 255)/255, gg = (hex>>8 & 255)/255, b = (hex & 255)/255;
     const ao = o.ao == null ? 0.16 : o.ao, vys = Math.max(0.001, y1 - y0);
     const gc = g.attributes.color;
-    const a = o.tym ? 1 : (o.svit ? 0.5 : (o.runa ? 0.35 : (o.kov || o.kov !== 0 && KOVY.has(barva) ? 0.2 : 0)));
+    const a = o.tym ? (o.runa ? 0.85 : 1) : (o.svit ? 0.5 : (o.runa ? 0.35 : (o.kov || o.kov !== 0 && KOVY.has(barva) ? 0.2 : 0)));
     const roz = o.roz ? 1 + (Math.sin(this.p.length*0.37)*0.5)*o.roz : 1;
     for(let i = 0; i < gp.count; i++){
       let k = (1 - ao*(1 - (this.p[(zac+i)*3+1] - y0)/vys)) * roz;
@@ -50256,6 +50263,7 @@ R3.panacek = function(e, dt, jem){
   if(!klient){
     cil = e.cilE && !e.cilE.mrtvy ? e.cilE : null;
     if(e.stav === "utok" && cil && J.utok > 0) boj = dist(e, cil) <= dosahUtokuBezp(e, cil)+4;
+    if(!boj && e.sekT > G.cas && e.sekT < G.cas+1 && e.sek3){ cil = e.sek3; boj = true; }        // král sekl po někom cestou
     prace = !!e.kotva && !boj;
   }else{
     prace = !!e.tezi; boj = !!e.bojuje && !prace && !jde && J.utok > 0;
@@ -53304,7 +53312,8 @@ function kovar(q, druh, u){
     for(const z of [-1, 1]){ q.tyc([0, 4, z*3], [0, 7.5, z*17], 1.9, ZLATO, s({seg: 6, r2: 1.5})); q.koule(0, 8, z*18.6, 3.4, 3.4, 3.4, "#ffd873", u); q.koule(0, 5.6, z*10, 2.4, 2.4, 1.2, "#fff0b8", u); q.val(0, 19, z*4.6, 1.7, 9, "#dfe6ee", s({r2: .1, rx: z*.95, seg: 4, sx: .5, ao: 0})); }
     const R = []; for(let i = 0; i <= 44; i++) R.push(i/44); const vl = u => klam((u-.24)*8, 0, 1)*klam((1-u)*9, 0, 1);
     q.geo(tvarCepel("kral", 72, 1.6, R, u => u > .93 ? 4.2*Math.pow((1-u)/.07, .7) : (u < .24 ? 3.6 : 5.6-u*1.5)+Math.sin(u*43)*.55*vl(u), u => Math.sin(u*43+1.57)*.62*vl(u), .86), "#dbe5f0", s({y: 6, ao: 0}));
-    q.box(0, 22, 0, 1.3, 40, .7, "#ff8a2a", s({runa: 1, ao: 0})); for(let i = 0; i < 6; i++){ const y = 25+i*6.6; q.box(0, y, 0, 1.75, 2.6, 2.6, "#ffb43a", s({runa: 1, ao: 0, rx: .785})); }
+    /* v178: „barva toho mece vevnitr podle toho co mas za barvu" – pruh i kosočtverce svítí barvou hráče */
+    q.box(0, 14, 0, 3.7, 50, 1.9, "#ffffff", s({tym: 1, runa: 1, ao: 0})); for(let i = 0; i < 6; i++){ const y = 24+i*6.8; q.box(0, y, 0, 4.1, 3.8, 3.8, "#ffffff", s({tym: 1, runa: 1, ao: 0, rx: .785})); }
   }
 }
 /* totéž zdálky: jen čepel, záštita a rukojeť ve stejných barvách – v davu to nikdo nepozná a karta si oddechne */
@@ -53312,7 +53321,7 @@ const MEC_ZDALKY = {krizak: [38, 4, "#d3dbe4", "#d9a92e", 20], elf: [32, 4.6, "#
 function kovarZdalky(q, druh, u){
   const [L, w, oc, za, sz] = MEC_ZDALKY[druh], s = o => Object.assign({ao: 0}, u, o), dl = druh === "kral" ? 20 : 9;
   q.geo(zPameti("cepZ", () => hranate(new THREE.CylinderGeometry(.8, 1, 1, 4, 1, true).translate(0, .5, 0))), oc, s({y: 4, sx: 1.2, sy: L*.84, sz: w})); q.geo(zPameti("hroZ", () => hranate(new THREE.ConeGeometry(.8, 1, 4, 1, true).translate(0, .5, 0))), oc, s({y: 4+L*.84, sx: 1.2, sy: L*.16, sz: w}));
-  q.box(0, 2, 0, 3.4, 3, sz, za, u); q.box(0, 2-dl, 0, 3, dl, 3, "#4a2a1c", u); q.box(0, -dl-1, 0, 4, 4, 4.6, za, u); if(druh === "runy" || druh === "kral") q.box(0, 9, 0, 1.9, L*.6, 1.3, druh === "kral" ? "#ff8a2a" : "#59d2ff", s({runa: 1}));
+  q.box(0, 2, 0, 3.4, 3, sz, za, u); q.box(0, 2-dl, 0, 3, dl, 3, "#4a2a1c", u); q.box(0, -dl-1, 0, 4, 4, 4.6, za, u); if(druh === "runy" || druh === "kral") q.box(0, 9, 0, 1.9, L*.6, druh === "kral" ? 2 : 1.3, druh === "kral" ? "#ffffff" : "#59d2ff", s({runa: 1, tym: druh === "kral" ? 1 : 0}));
 }
 /* dá meč do pravé ruky. druhy = víc mečů v jednom modelu, karta ukáže jeden podle panáčka */
 function mecKovar(t, druhy, m, dal){
@@ -54171,7 +54180,7 @@ function koruna(t, y, r, dal){
   t.geo(zPameti("obruc"+[r, S], () => tvarToc([[r-.5,0],[r+.9,.2],[r+1.1,1.1],[r+.3,1.6],[r+.6,5.6],[r+1.4,6.1],[r+1.4,7],[r+.3,7.3],[r-1.4,7.2]], S)), ZLATO, o({y, ao: .12}));
   /* samet: mezi oblouky se nadouvá */
   t.geo(zPameti("samet"+[r, S], () => { const g = tvarToc([[r-.8,5],[r+.8,8.5],[r+1,11.5],[r*.88,15],[r*.60,16.9],[r*.28,16.2],[0,14.6]], S), p = g.attributes.position; for(let i = 0; i < p.count; i++){ const a = Math.atan2(p.getX(i), p.getZ(i)), h = p.getY(i), m = 1+.075*Math.max(0, Math.min(1, (h-7)/6))*-Math.cos(a*4); p.setX(i, p.getX(i)*m); p.setZ(i, p.getZ(i)*m); } g.computeVertexNormals(); return g; }), SAMET, o({y, ao: .30}));
-  if(!J){ for(let i = 0; i < 8; i++){ const a = i/8*6.283; t.val(Math.sin(a)*r, y+6, Math.cos(a)*r, 2.6*k, 9*k, ZLATO, o({r2: .5, seg: 4})); } for(const s of [0, 1]) t.box(0, y+15.6, 0, s ? r*1.7 : 3, 1.6, s ? 3 : r*1.7, ZLATO, o({})); t.box(0, y+16, 0, 2.4, 9, 2.4, ZLATO, o({})); t.box(0, y+20, 0, 7, 2.6, 2.4, ZLATO, o({})); return; }
+  if(!J){ for(let i = 0; i < 8; i++){ const a = i/8*6.283; t.val(Math.sin(a)*r, y+6, Math.cos(a)*r, 2.6*k, 9*k, ZLATO, o({r2: .5, seg: 4})); } for(const s of [0, 1]) t.box(0, y+15.6, 0, s ? r*1.7 : 3, 1.6, s ? 3 : r*1.7, "#ffffff", o({tym: 1})); t.box(0, y+16, 0, 2.4, 9, 2.4, ZLATO, o({})); t.box(0, y+20, 0, 7, 2.6, 2.4, ZLATO, o({})); return; }
   t.prsten(0, y+.5, 0, r+1, .75, "#ffe08a", o({rx: Math.PI/2, seg: 26}));
   for(let i = 0; i < 24; i++){ const a = i/24*6.283; t.koule(Math.sin(a)*(r+1.2), y+7.2, Math.cos(a)*(r+1.2), .8, .8, .8, "#ffe08a", o({hrub: [5,3]})); }
   for(let i = 0; i < 8; i++) t.skupina({y, ry: i/8*6.283}, q => {
@@ -54183,7 +54192,8 @@ function koruna(t, y, r, dal){
   /* dva zlaté pásy přes samet, nahoře koule a zářivý kříž */
   const P = [[r+.7,6.5],[r+2,10.5],[r+.9,14.4],[r*.80,17.6],[r*.45,18.4],[0,16.6]];
   for(let i = 0; i < 4; i++) t.skupina({y, ry: i*Math.PI/2}, q => {
-    q.geo(tvarPas("oblouk"+r, P, 4.2, 1), ZLATO, o({})); q.geo(tvarPas("obloukS"+r, P.map(b => [b[0]+.12, b[1]+.35]), 2, 1.1), "#fff0b8", o({}));
+    q.geo(tvarPas("oblouk"+r, P, 4.2, 1), ZLATO, o({})); q.geo(tvarPas("obloukS"+r, P.map(b => [b[0]+.12, b[1]+.35]), 2.7, 1.15), "#ffffff", o({tym: 1}));      // v178: pásek v barvě hráče
+   
     q.skupina({y: 15.6, z: r+.2, rx: -.75}, w => kamen3(w, 0, 0, 0, 1.7, i%2 ? SAFIR : RUBIN, o({}), 1));
   });
   t.koule(0, y+18.2, 0, 2.6, 2.4, 2.6, ZLATO, o({})); t.geo(tvarVyrez("kriz", KRIZ, 1.6, true, .4), "#ffe08a", o({y: y+19.6, sx: .92, sy: .92}));
@@ -54257,11 +54267,11 @@ function zezlo(t){
   const J = jem3(), PZ = pivotZ(t, pivL), u = q => Object.assign({typ: 4, pivA: PZ, ao: 0}, q), Z = "#e9b93a";
   t.skupina({x: RUKA.x+3, y: RUKA.y-2, z: RUKA.z+9, rx: .22, rz: -.20}, q => {
     q.val(0, -16, 0, 1.5, 52, Z, u({seg: J ? 9 : 5, r2: 1.9})); q.koule(0, -17, 0, 3, 3, 3, Z, u({}));
-    if(!J){ q.val(0, 36, 0, 5, 4, Z, u({seg: 7, r2: 6})); q.koule(0, 42, 0, 6.6, 5.4, 6.6, "#5fae45", u({})); q.box(0, 47, 0, 5, 6, 2, Z, u({})); return; }
+    if(!J){ q.val(0, 36, 0, 5, 4, Z, u({seg: 7, r2: 6})); q.koule(0, 42, 0, 6.6, 5.4, 6.6, "#ffffff", u({tym: 1})); q.box(0, 47, 0, 5, 6, 2, Z, u({})); return; }
     /* prstýnek s kamínky a hlavice jako malá koruna */
     for(const y of [10, 33]){ q.prsten(0, y, 0, 2.2, .8, "#ffe08a", u({rx: Math.PI/2, seg: 10})); for(let i = 0; i < 4; i++) q.koule(Math.sin(i*1.571)*2.8, y, Math.cos(i*1.571)*2.8, .95, .95, .95, i%2 ? SAFIR : RUBIN, u({kov: 1, hrub: [5,4]})); }
     q.geo(zPameti("zezObr", () => tvarToc([[1.8,0],[5,1.2],[5.6,2],[6,5.2],[6.5,5.6],[6.3,6.4],[4,6.4]], 18)), Z, u({y: 35, ao: .1}));
-    q.geo(zPameti("zezSam", () => tvarToc([[5.2,0],[7.4,3],[7.7,5.4],[6.2,8.4],[3.4,10.2],[0,10.7]], 18)), "#63b548", u({y: 41, ao: .25, kov: 1}));
+    q.geo(zPameti("zezSam", () => tvarToc([[5.2,0],[7.4,3],[7.7,5.4],[6.2,8.4],[3.4,10.2],[0,10.7]], 18)), "#ffffff", u({y: 41, ao: .25, tym: 1}));
     for(let i = 0; i < 6; i++) q.skupina({y: 35, ry: i*1.0472}, w => { w.geo(tvarPas("zezZeb", [[5.8,5.8],[8,9],[8.3,11.6],[6.8,14.8],[3.7,16.8],[0,17.4]], 2.5, .8), Z, u({})); kamen3(w, 0, 3.7, 6, 1.05, [RUBIN, SAFIR, SMARAGD][i%3], u({}), 1); kamen3(w, 0, 11.4, 8.3, 1.05, [SAFIR, RUBIN, "#c65ae0"][i%3], u({}), 1); });
     q.koule(0, 53, 0, 1.9, 1.7, 1.9, Z, u({})); q.geo(tvarVyrez("lilie", LILIE, 1.5, true, .4), Z, u({y: 53.6, sx: .72, sy: .78})); for(const s of [-1, 1]) q.koule(0, 58.4, s*.8, 1.25, 1.25, .7, RUBIN, u({kov: 1, hrub: [6,4]}));
   });
@@ -56766,7 +56776,8 @@ const MOZEK = {
       else if(k === "mnich") s.mni.push(u); else if(d.lod) s.lod.push(u); else if(d.stroj) s.stroj.push(u); else if(!d.nebojuje) s.voj.push(u);
     }
     for(const b of G.budovy){
-      const s = S[b.side]; if(!s || b.mrtvy) continue; s.B.push(b); s.k[b.kind] = (s.k[b.kind]||0)+1; if(b.hotova) s.h[b.kind] = (s.h[b.kind]||0)+1;
+      const s = S[b.side]; if(!s || b.mrtvy) continue; if(BUD[b.kind].zed){ (s.Z = s.Z||[]).push(b); continue; } s.B.push(b);      // v178: o hradby se stará HRADBOT (p100)
+      s.k[b.kind] = (s.k[b.kind]||0)+1; if(b.hotova) s.h[b.kind] = (s.h[b.kind]||0)+1;
       for(const f of b.fronta||[]){ s.fr[f] = (s.fr[f]||0)+1; s.frn++; }
     }
     return S;
@@ -56961,6 +56972,7 @@ const MOZEK = {
         bod(px, py, c);
       }
     }
+    HRADBOT.dovnitr(si, m, s, kind, kde, C);
     C.sort((a, b) => a.c-b.c);
     const okoli = G.ents.filter(e => !e.mrtvy && (e.druh === "budova" || e.druh === "zdroj") && dist2(e.x, e.y, z.x, z.y) < 1500);
     const cizi = ZAKL.filter((q, i) => i !== si && G.hraci[i] && !G.hraci[i].porazen);
@@ -56969,7 +56981,7 @@ const MOZEK = {
       if(c.x < 90 || c.y < 90 || c.x > SVET_W-90 || c.y > SVET_H-90 || !this.dojde(z, c)) continue;
       /* mezi domy zůstane ulička, ať se tudy dá projít */
       let ok = true; for(const e of okoli){ const d = dist2(c.x, c.y, e.x, e.y); if(e.druh === "budova" ? !(kind === "pole" && (e.kind === "pole" || e.kind === "mlyn")) && d < r+e.r+(kind === "domek" && e.kind === "domek" ? 20 : 30) : d < r+e.r*.7+(kind === "sklad" ? 4 : 10)){ ok = false; break; } }
-      if(!ok) continue;
+      if(!ok || HRADBOT.vCeste(G.hraci[si], c, r)) continue;
       /* úzký průchod u vody nebo skály neucpe, ať má armáda kudy ven */
       if(TEREN.pripraven){ let n = 0; for(let a = 0; a < 8; a++) if(TEREN.sucho(c.x+Math.cos(a*.785)*(r+75), c.y+Math.sin(a*.785)*(r+75))) n++; if(n < 7 && !(kind === "sklad" && n > 4)) continue; }
       if(zk++ > 40) return null;
@@ -58147,10 +58159,11 @@ updJednotku = function(e, dt){
   if(e.kind === "jizdnistrelec" && !SYNC.jsemKlient() && !e.naPalube){
     const u = e.uhyb;
     if(u){ e.cd -= dt; if(e.stav !== "jdi" || e.cil !== u.k) e.uhyb = null; else if(G.cas > u.t || G.cas < u.t-5 || dist2(e.x, e.y, u.k.x, u.k.y) < 12){ e.uhyb = null; if(u.c && !u.c.mrtvy && !u.c.naPalube){ e.stav = "utok"; e.cilE = u.c; } else{ e.stav = "stoj"; e.cil = null; } } }
-    else if(e.stav === "utok" && e.cilE && e.cd > .35 && !e.klid && !(e.uhC > G.cas && e.uhC < G.cas+2)){
+    else if(e.stav === "utok" && e.cilE && e.cd > .35 && !e.klid && !(e.uhC > G.cas && e.uhC < G.cas+4)){
       e.uhC = G.cas+.2; const h = nejbliz(G.jednotky, e.x, e.y, q => jeNepritel(e.side, q.side) && !q.naPalube && q.kind !== "vesnican" && !JED[q.kind].strela && !JED[q.kind].nebojuje && !JED[q.kind].stroj, 118);
       if(h){ const a = Math.atan2(e.y-h.y, e.x-h.x); for(const o of [0, .5, -.5, 1, -1, 1.5, -1.5]){ const x = klam(e.x+Math.cos(a+o)*128, 30, SVET_W-30), y = klam(e.y+Math.sin(a+o)*128, 30, SVET_H-30); if(TEREN.pripraven && !TEREN.smiTam(e, x, y) || !cestaPoZemi(e.x, e.y, x, y, e) || G.budovy.some(b => !b.mrtvy && !BUD[b.kind].plocha && dist2(b.x, b.y, x, y) < b.r+e.r)) continue;
-        const k = {x, y}; e.uhyb = {t: G.cas+1.1, c: e.cilE, k}; e.stav = "jdi"; e.cil = k; e.cesta = null; break; } }
+        const k = {x, y}; e.uhyb = {t: G.cas+1.1, c: e.cilE, k}; if(h.kind === "kral" || h.kind === "hrdina") e.uhC = G.cas+3.6;      // před králem utíká jen občas, jinak by ho nikdy nedohonil
+         e.stav = "jdi"; e.cil = k; e.cesta = null; break; } }
     }
   }
   return updJednotkuPredNovymi(e, dt);
@@ -59319,7 +59332,7 @@ const ZDI = {
 
   /* změnilo se něco na zdech nebo domech? (levná kontrola, přepočítá se jen při změně) */
   hlidej(){
-    const B = G.budovy; if(!this.spina && this.B0 === B && this.len === B.length && this.nid === G.nextId && Math.abs(G.cas-this.cas) < .4) return this.n > 0;
+    const B = G.budovy; if(!this.spina && this.B0 === B && this.len === B.length && Math.abs(G.cas-this.cas) < .3) return this.n > 0;
     this.B0 = B; this.len = B.length; this.nid = G.nextId; this.cas = G.cas; let h = TEREN.sl*7+(MOSTY.L.length|0), n = 0, hz = 7; for(const b of B){ if(b.mrtvy) continue; const p = jePlan(b); if(this.je(b) && !p){ n++; hz = (hz*31+b.id)|0; } h = (h*31+b.id*2+(p ? 1 : 0))|0; }
     if(!this.spina && h === this.hes) return this.n > 0; this.hes = h; this.spina = false; if(hz !== this.hesZ){ this.hesZ = hz; this.verZ++; } this.ver++; const bylo = this.n; this.n = n; if(!n && !bylo) return false;
     CESTM.platna = false; const L = TEREN.sl*TEREN.ra; if(!this.P || this.P.length !== L){ this.P = new Int32Array(L); this.obs = []; } for(const i of this.obs) this.P[i] = 0; this.obs.length = 0; this.S.clear(); this.kusy = [null];
@@ -59467,16 +59480,16 @@ hlidejUvizleho = function(e, dt){
 };
 /* jak hluboko je bod uvnitř domu nebo zdi (vybírá se podle toho místo na stavění) */
 const vBudovePredZdmi = vBudove;
-vBudove = function(e, x, y, krom){ const B = G.budovy; G.budovy = B.filter(b => !ZDI.je(b) && Math.abs(b.x-x) < 95 && Math.abs(b.y-y) < 95); let v; try{ v = vBudovePredZdmi(e, x, y, krom); } finally{ G.budovy = B; } return ZDI.tesno(x, y, e.side, ZDI.polomer(e)-1) ? Math.max(v, .9) : v; };
+vBudove = function(e, x, y, krom){ const B = G.budovy; const N = []; for(const b of B) if(Math.abs(b.x-x) < 95 && Math.abs(b.y-y) < 95 && !ZDI.je(b)) N.push(b); G.budovy = N; let v; try{ v = vBudovePredZdmi(e, x, y, krom); } finally{ G.budovy = B; } return ZDI.tesno(x, y, e.side, ZDI.polomer(e)-1) ? Math.max(v, .9) : v; };
 /* zeď se staví zevnitř: zedník se postaví na stranu k domovu, kde je volno */
 const slotBodPredZdmi = slotBod;
 slotBod = function(e, cil, odstup){
   if(!cil || cil.druh !== "budova" || e.stav !== "stav" || !ZDI.je(cil)) return slotBodPredZdmi.apply(this, arguments);
-  ZDI.hlidej(); const D = domovStrany(cil)||cil, h = Math.atan2(D.y-cil.y, D.x-cil.x), br = BUD[cil.kind].brana, L = ZDI.n && TEREN.pripraven ? ZDI.oblast(e.side) : null, moje = L ? ZDI.mojeO(e, L) : 0; let nej = null, ns = -1e9;
+  ZDI.hlidej(); const D = domovStrany(cil)||cil, h = Math.atan2(D.y-cil.y, D.x-cil.x), br = BUD[cil.kind].brana, L = ZDI.n && TEREN.pripraven ? ZDI.oblast(e.side) : null, moje = L ? ZDI.mojeO(e, L) : 0, JS = G.jednotky.filter(j => j !== e && !j.mrtvy && j.stav === "stav" && j.slotB && j.slotBId != null && Math.abs(j.slotB.x-cil.x) < 130 && Math.abs(j.slotB.y-cil.y) < 130); let nej = null, ns = -1e9;
   for(const r of br ? [48, 60] : [40, 52]) for(let i = 0; i < 16; i++){
     const a = i/16*Math.PI*2, x = cil.x+Math.cos(a)*r, y = cil.y+Math.sin(a)*r; if(x < 20 || y < 20 || x > SVET_W-20 || y > SVET_H-20) continue; let s = Math.cos(a-h)*1.5-vBudove(e, x, y, cil)*6-dist2(e.x, e.y, x, y)*.0016-(r > 50 ? .3 : 0);
     if(TEREN.pripraven && !TEREN.smiTam(e, x, y)) s -= 20; if(br && ZDI.odKusu(cil, x, y) < 40) s -= 5; if(moje){ const o = L[ZDI.kde(x, y, e.side, L)]; if(o && o !== moje) s -= 4; }
-    for(const j of G.jednotky) if(j !== e && !j.mrtvy && j.stav === "stav" && j.slotB && j.slotBId != null && dist2(j.slotB.x, j.slotB.y, x, y) < e.r*1.8) s -= .9;
+    for(const j of JS) if(dist2(j.slotB.x, j.slotB.y, x, y) < e.r*1.8) s -= .9;
     if(s > ns){ ns = s; nej = {x, y}; }
   }
   return nej||slotBodPredZdmi.apply(this, arguments);
@@ -59618,40 +59631,101 @@ zrusStaveni = function(){ ZDI.cedulka(null); return zrusStaveniPredZdmi.apply(th
 window.addEventListener("keydown", ev => { if(ev.code !== "KeyR" || ev.ctrlKey || ev.metaKey || !G.bezi || G.stavim !== "brana" || /INPUT|TEXTAREA/.test((ev.target||{}).tagName||"")) return; ZDI.smerR = [2, 3, 1, 0][ZDI.smerR]; ghostNa(naSvetX(mys.x, mys.y), naSvetY(mys.y, mys.x)); });
 
 /* ============ OBEHNAT MĚSTO ============ */
-naplanujOpevneni = function(side){
-  if(!TEREN.pripraven) return {chyba: "Tady to nejde."}; const T = ZDI.druhy(side, true), sl = TEREN.sl, ra = TEREN.ra, t = (x, y) => ZDI.typNa(x, y, T);
-  const V = G.budovy.filter(b => b.side === side && !b.mrtvy && !ZDI.je(b) && b.kind !== "most" && b.kind !== "tabor" && !jePlan(b)); if(!V.length) return {chyba: "Nemáš žádné budovy, které by šlo obehnat zdí."};
-  const kral = G.jednotky.find(u => u.side === side && !u.mrtvy && u.kind === "kral"), S = V.find(b => b.kind === "radnice" && b.hotova)||nejbliz(V, (kral||V[0]).x, (kral||V[0]).y, () => true), J = [S]; for(let zm = true; zm;){ zm = false; for(const b of V) if(!J.includes(b) && dist(b, S) < 900 && J.some(q => dist(q, b) < 340)){ J.push(b); zm = true; } }
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, s0 = 1e9, s1 = -1e9, d0 = 1e9, d1 = -1e9; for(const b of J){ const x = b.x/40-.5, y = b.y/40-.5, r = b.r/40+2.3, q = r*1.25; x0 = Math.min(x0, x-r); x1 = Math.max(x1, x+r); y0 = Math.min(y0, y-r); y1 = Math.max(y1, y+r); s0 = Math.min(s0, x+y-q); s1 = Math.max(s1, x+y+q); d0 = Math.min(d0, x-y-q); d1 = Math.max(d1, x-y+q); }
-  const navic = new Set(), uvnitr = (x, y) => navic.has(y*sl+x) || x >= x0 && x <= x1 && y >= y0 && y <= y1 && x+y >= s0 && x+y <= s1 && x-y >= d0 && x-y <= d1; let R = null, zle = true;
-  for(let kolo = 0; kolo < 60 && zle; kolo++){ zle = false; R = new Set(); const vid = new Set(), F = []; for(const b of J) for(let a = 0; a < 8; a++){ const x = Math.floor((b.x+Math.cos(a*.785)*(b.r+30))/40), y = Math.floor((b.y+Math.sin(a*.785)*(b.r+30))/40), i = y*sl+x; if(uvnitr(x, y) && t(x, y) !== 4 && !vid.has(i)){ vid.add(i); F.push([x, y]); } }
-    while(F.length){ const [x, y] = F.pop(); for(const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const p = x+a, q = y+b, i = q*sl+p, v = t(p, q); if(p < 0 || q < 0 || p >= sl || q >= ra || v === 4 || vid.has(i)) continue; if(uvnitr(p, q)){ vid.add(i); F.push([p, q]); } else if(v === 2 || v === 6 || v === 3){ navic.add(i); zle = true; } else R.add(i); } } if(R.size > 260) return {chyba: "Město je moc rozlezlé, tak dlouhou zeď vesničané nepostaví."}; }
-  if(zle) return {chyba: "Tady se město zdí uzavřít nedá, něco překáží."}; const cx = (x0+x1)/2, cy = (y0+y1)/2, je = (x, y) => R.has(y*sl+x), K = [...R].map(i => ({x: i%sl, y: i/sl|0})).sort((a, b) => Math.atan2(a.y-cy, a.x-cx)-Math.atan2(b.y-cy, b.x-cx));
-  /* brány: na každé straně jedna uprostřed rovného kusu */
-  const br = [], vez = [], maBranu = [...R].some(i => T[i] === 7), volno = (x, y) => { const v = t(x, y); return v === 0 || v === 1; };
-  for(const f of [q => q.y < cy && 0, q => q.y > cy && 0, q => q.x < cx && 1, q => q.x > cx && 1]){ let n = null, nv = 1e9; for(const q of K){ const d = f(q); if(d === false) continue; const [a, b] = ZDI.SM[d]; let ok = true; for(let i = -2; i <= 2; i++) if(!je(q.x+a*i, q.y+b*i) || Math.abs(i) < 2 && ![0, 1, 5].includes(t(q.x+a*i, q.y+b*i))) ok = false; if(!ok || !volno(q.x+b, q.y+a) || !volno(q.x-b, q.y-a) || br.some(o => Math.hypot(o.x-q.x, o.y-q.y) < 7)) continue; const v = d ? Math.abs(q.y-cy) : Math.abs(q.x-cx); if(v < nv){ nv = v; n = {x: q.x, y: q.y, d}; } } if(n && !(maBranu && br.length)) br.push(n); }
-  if(!br.length && !maBranu) for(const q of K){ const d = [0, 1, 2, 3].find(d => [-1, 0, 1].every(i => je(q.x+ZDI.SM[d][0]*i, q.y+ZDI.SM[d][1]*i) && volno(q.x+ZDI.SM[d][0]*i, q.y+ZDI.SM[d][1]*i))); if(d !== undefined){ br.push({x: q.x, y: q.y, d}); break; } }
-  const pod = new Set(); for(const b of br) for(const i of [-1, 0, 1]) pod.add((b.y+ZDI.SM[b.d][1]*i)*sl+b.x+ZDI.SM[b.d][0]*i); const plan = []; for(const q of K){ const i = q.y*sl+q.x, b = br.find(b => b.x === q.x && b.y === q.y); if(b) plan.push({kind: "brana", x: b.x*40+20+b.d, y: b.y*40+20}); else if(!pod.has(i) && T[i] < 2) plan.push({kind: "hradba", x: q.x*40+20, y: q.y*40+20}); }
-  /* věže dovnitř do rohů */
-  if(maBudovu(side, "vez")) for(const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){ let n = null, nv = -1e9; for(const q of K){ const v = (q.x-cx)*a+(q.y-cy)*b; if(v > nv){ nv = v; n = q; } } const x = n.x*40+20-a*66, y = n.y*40+20-b*66; if(!vez.some(q => dist2(q.x, q.y, x, y) < 200) && !G.budovy.some(q => !q.mrtvy && q.side === side && q.kind === "vez" && dist2(q.x, q.y, x, y) < 220) && mistoVolne("vez", x, y)) vez.push({kind: "vez", x, y, extra: true}); }
-  return {plan: plan.concat(vez), dvorek: 0, stred: {x: S.x, y: S.y}, jadro: J.map(b => b.id), kusu: plan.length, bran: br.length};
+/* ---------- co už je zdí opravdu uzavřené (v178) ----------
+   Vrátí mapu políček: 1 = uvnitř mých hradeb. Pustí se vlna od každého domu; když se nerozlije přes půl ostrova, je zavřený.
+   Napoprvé jen přes stojící zdi, podruhé se počítá i s kusy, které nepřítel zbořil (H.zdRuiny) – ty se pak postaví znovu na stejné místo. */
+ZDI.uvnitrZdi = function(side, T, V){
+  const sl = TEREN.sl, ra = TEREN.ra, n = sl*ra, U = new Uint8Array(n), F = new Int32Array(n), H = G.hraci[side], bu = b => klam(Math.floor(b.y/40), 0, ra-1)*sl+klam(Math.floor(b.x/40), 0, sl-1);
+  /* jak velké jsou ostrovy (spočítá se jednou); víc než 12 000 políček za zdí nikdo nemá, tam se vlna zastaví */
+  const Zm = OBL.platne ? OBL.zeme : TEREN.bunky; if(this.zemZ !== Zm){ let m = 0; if(OBL.platne) for(let i = 0; i < n; i++) if(Zm[i] > m) m = Zm[i]; const p = new Int32Array(m+1); for(let i = 0; i < n; i++) if(TEREN.bunky[i] === 0) p[OBL.platne ? Zm[i] : 0]++; this.zemZ = Zm; this.zemP = p; } const pul = i => Math.min(12000, (this.zemP[OBL.platne ? Zm[i] : 0]||n)*.5);
+  const R = new Set(); H.zdRuiny = (H.zdRuiny||[]).filter(r => { const C = this.bunky({kind: r[0], x: r[1], y: r[2], side}).map(([a, b]) => b*sl+a); if(C.some(i => T[i] === 5 || T[i] === 7)) return false; for(const i of C) if(T[i] !== 3) R.add(i); return true; });
+  for(const ru of R.size ? [0, 1] : [0]){ const vid = new Int32Array(n); let kt = 0; for(const b of V){ const z = bu(b); if(U[z] || vid[z] || T[z] === 4) continue; const kon = pul(z); let h = 0, t = 0, ven = 0; F[t++] = z; vid[z] = ++kt;
+      while(h < t && t < kon && !ven){ const i = F[h++], x = i%sl; for(const j of [x > 0 ? i-1 : -1, x < sl-1 ? i+1 : -1, i-sl, i+sl]){ if(j < 0 || j >= n || vid[j] === kt) continue; const v = T[j]; if(v === 4 || v === 5 || v === 7 || ru && R.has(j)) continue; if(vid[j]){ ven = 1; break; } vid[j] = kt; F[t++] = j; } }
+      if(!ven && t < kon) for(let i = 0; i < t; i++) U[F[i]] = 1; } }
+  /* v zdi je díra, o které se neví, co v ní stálo (do šesti políček): zdi se na zkoušku „ztlustí", a když se tím město zavře, zazdí se jen ta díra */
+  const S = V.find(b => b.kind === "radnice" && b.hotova)||V[0], s0 = bu(S), W = []; for(let i = 0; i < n; i++) if(T[i] === 5 || T[i] === 7) W.push(i);
+  if(!U[s0] && W.length > 11) for(let k = 1; k <= 3; k++){ const Q = new Uint8Array(n); for(const i of W){ const x = i%sl, y = i/sl|0; for(let b = Math.max(0, y-k); b <= Math.min(ra-1, y+k); b++) for(let a = Math.max(0, x-k); a <= Math.min(sl-1, x+k); a++) Q[b*sl+a] = 1; } if(Q[s0]) break; const vid = new Uint8Array(n); let h = 0, t = 0; F[t++] = s0; vid[s0] = 1; const sous = (i, f) => { const x = i%sl; if(x > 0) f(i-1); if(x < sl-1) f(i+1); if(i >= sl) f(i-sl); if(i < n-sl) f(i+sl); };
+    while(h < t && t <= pul(s0)) sous(F[h++], j => { if(!vid[j] && !Q[j] && T[j] !== 4){ vid[j] = 1; F[t++] = j; } }); if(t > pul(s0) || t < 20) continue; let od = 0; for(let q = 0; q < k; q++){ const kon = t; for(let i = od; i < kon; i++) sous(F[i], j => { const v = T[j]; if(!vid[j] && v !== 4 && v !== 5 && v !== 7){ vid[j] = 1; F[t++] = j; } }); od = kon; } for(let i = 0; i < t; i++) U[F[i]] = 1; break; }
+  /* zeď, ve které místo kusu stojí dům */
+  if(this.hlidej()){ const L = this.oblast(null), hot = new Set(); for(const b of V){ const z = bu(b); if(U[z]) continue; const i = this.kde(b.x, b.y, null, L), o = L[i]; if(!o || hot.has(o) || L.vel[o] < 25 || L.vel[o] > pul(i)) continue; hot.add(o); let k = 0; for(let j = sl; j < n-sl; j++) if(L[j] === o) for(const q of [j-1, j+1, j-sl, j+sl]) if(T[q] === 5 || T[q] === 7) k++; if(k > 9){ for(let j = 0; j < n; j++) if(L[j] === o) U[j] = 1; } } for(const b of V) if(!U[bu(b)] && hot.size && U[this.kde(b.x, b.y, null, L)]) U[bu(b)] = 1; }
+  return U;
 };
+/* Naplánuje, co ještě postavit: hotovou zeď využije, domy venku k ní připojí, vzdálené základně dá vlastní zeď.
+   o.jenOprava = jen zazdít díry (počítače) */
+naplanujOpevneni = function(side, o){
+  if(!TEREN.pripraven) return {chyba: "Tady to nejde."}; const T = ZDI.druhy(side, true), sl = TEREN.sl, ra = TEREN.ra, n = sl*ra, H = G.hraci[side], t = (x, y) => ZDI.typNa(x, y, T), bu = b => klam(Math.floor(b.y/40), 0, ra-1)*sl+klam(Math.floor(b.x/40), 0, sl-1);
+  const V = G.budovy.filter(b => b.side === side && !b.mrtvy && !ZDI.je(b) && b.kind !== "most" && b.kind !== "tabor" && !jePlan(b)); if(!V.length) return {chyba: "Nemáš žádné budovy, které by šlo obehnat zdí."};
+  const kral = G.jednotky.find(u => u.side === side && !u.mrtvy && u.kind === "kral"), S = V.find(b => b.kind === "radnice" && b.hotova)||nejbliz(V, (kral||V[0]).x, (kral||V[0]).y, () => true);
+  const reg = ZDI.uvnitrZdi(side, T, V), uvnitr = i => reg[i] > 0, nove = !reg[bu(S)], CO = V.filter(b => reg[bu(b)]); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  /* 1) hlavní město ještě zeď nemá → osmiúhelník kolem všeho, co je u radnice */
+  if(nove){
+    const J = [S]; for(let zm = true; zm;){ zm = false; for(const b of V) if(!J.includes(b) && !reg[bu(b)] && dist(b, S) < 900 && J.some(q => dist(q, b) < 340)){ J.push(b); zm = true; } }
+    let s0 = 1e9, s1 = -1e9, d0 = 1e9, d1 = -1e9; const pridej = (X, Y, r, k) => { const x = X/40-.5, y = Y/40-.5, q = r*k; x0 = Math.min(x0, x-r); x1 = Math.max(x1, x+r); y0 = Math.min(y0, y-r); y1 = Math.max(y1, y+r); s0 = Math.min(s0, x+y-q); s1 = Math.max(s1, x+y+q); d0 = Math.min(d0, x-y-q); d1 = Math.max(d1, x-y+q); };
+    for(const b of J){ pridej(b.x, b.y, b.r/40+2.3, 1.25); CO.push(b); } const mr = H.bot && H.mozek && H.mozek.zdR; if(mr) pridej(S.x, S.y, mr/40, 1.38);      // počítač si nechá uvnitř místo, kam jeho město teprve doroste
+    for(let y = Math.max(0, Math.ceil(y0)); y <= Math.min(ra-1, y1); y++) for(let x = Math.max(0, Math.ceil(x0)); x <= Math.min(sl-1, x1); x++) if(x+y >= s0 && x+y <= s1 && x-y >= d0 && x-y <= d1) reg[y*sl+x] = 1;
+  }
+  /* 2) domy, které zůstaly venku: skupinky; blízké se připojí k městu, daleká základna dostane vlastní zeď */
+  const zbyva = o && o.jenOprava ? [] : V.filter(b => !CO.includes(b)), SK = []; while(zbyva.length){ const s = [zbyva.pop()]; for(let i = 0; i < s.length; i++) for(let j = zbyva.length-1; j >= 0; j--) if(dist(s[i], zbyva[j]) < 340) s.push(zbyva.splice(j, 1)[0]); SK.push(s); }
+  let pripojeno = 0, zvlast = 0; const cara = (a, b, r) => { const d = Math.hypot(b.x-a.x, b.y-a.y), k = Math.max(1, Math.ceil(d/30)); for(let i = 0; i <= k; i++){ const X = (a.x+(b.x-a.x)*i/k)/40-.5, Y = (a.y+(b.y-a.y)*i/k)/40-.5; for(let y = Math.max(0, Math.ceil(Y-r)); y <= Math.min(ra-1, Y+r); y++) for(let x = Math.max(0, Math.ceil(X-r)); x <= Math.min(sl-1, X+r); x++) if(!reg[y*sl+x] && Math.abs(x-X)+Math.abs(y-Y) <= r*1.42) reg[y*sl+x] = 2; } };
+  const spoj = s => { for(const a of s){ cara(a, a, a.r/40+2.3); for(const b of s) if(a.id < b.id && dist(a, b) < 340) cara(a, b, 2.6); } };
+  for(let zm = true; zm;){ zm = false; for(let k = SK.length-1; k >= 0; k--){ const s = SK[k]; let nd = 1e9; const N = s.map(a => { let q = null, d = 1e9; for(const b of CO){ const e = dist(a, b); if(e < d){ d = e; q = b; } } nd = Math.min(nd, d); return [a, q, d]; }); if(nd > 760) continue; spoj(s); for(const [a, q, d] of N) if(q && d < nd+200) cara(a, q, 3); CO.push(...s); SK.splice(k, 1); pripojeno++; zm = true; } }
+  for(const s of SK) if(s.length > 2 || s.some(b => b.kind === "radnice" || b.kind === "hrad")){ spoj(s); CO.push(...s); zvlast++; }
+  /* zaoblit: mezery mezi domy a mezi čtvrtí a městem se vyplní, ať je zeď rovná a není dvojitá */
+  if(pripojeno || zvlast) { let bx = 1e9, by = 1e9, cx = -1, cy = -1; for(let i = 0; i < n; i++) if(reg[i] === 2){ const x = i%sl, y = i/sl|0; if(x < bx) bx = x; if(x > cx) cx = x; if(y < by) by = y; if(y > cy) cy = y; } bx = Math.max(0, bx-15); by = Math.max(0, by-15); cx = Math.min(sl-1, cx+15); cy = Math.min(ra-1, cy+15);
+    for(let kolo = 0; kolo < 5; kolo++){ let zm = 0; for(const [a, b] of [[1, 0], [0, 1], [1, 1], [1, -1]]){ const M = 14; for(let y = by; y <= cy; y++) for(let x = bx; x <= cx; x++){ const v = reg[y*sl+x]; if(!v || x+a < sl && y+b >= 0 && y+b < ra && reg[(y+b)*sl+x+a]) continue; for(let i = 2; i <= M; i++){ const p = x+a*i, q = y+b*i; if(p >= sl || q < 0 || q >= ra) break; const w = reg[q*sl+p]; if(!w) continue; if(v === 2 || w === 2) for(let j = 1; j < i; j++){ reg[(y+b*j)*sl+x+a*j] = 2; zm++; } break; } } } if(!zm) break; } }
+  /* kousíček břehu, který by zůstal venku mezi zdí a vodou, se vezme dovnitř (na malém ostrově pak stačí voda) */
+  { const vid = new Set(), sous = i => { const x = i%sl; return [x > 0 ? i-1 : -1, x < sl-1 ? i+1 : -1, i-sl, i < n-sl ? i+sl : -1]; }; for(let i = 0; i < n; i++) if(reg[i] && T[i] !== 4) for(const z of sous(i)){ if(z < 0 || reg[z] || vid.has(z) || T[z] >= 4) continue; const F = [z]; vid.add(z); let ven = 0; for(let h = 0; h < F.length && !ven; h++) for(const j of sous(F[h])){ if(j < 0 || reg[j] || T[j] >= 4 && T[j] !== 6) continue; if(vid.has(j)){ if(!F.includes(j)) ven = 1; continue; } vid.add(j); F.push(j); if(F.length > 90) ven = 1; } if(!ven) for(const j of F) reg[j] = nove ? 1 : 2; } }
+  /* 3) obvod: políčka těsně kolem; přes co zeď nevede (ruda, pole, cizí dům), to se vezme dovnitř */
+  let R = null, zle = true; const vid = new Uint8Array(n), byl = []; for(let kolo = 0; kolo < 60 && zle; kolo++){ zle = false; R = new Set(); for(const i of byl) vid[i] = 0; byl.length = 0; const F = []; for(const b of CO) for(let a = 0; a < 9; a++){ const x = a > 7 ? Math.floor(b.x/40) : Math.floor((b.x+Math.cos(a*.785)*(b.r+30))/40), y = a > 7 ? Math.floor(b.y/40) : Math.floor((b.y+Math.sin(a*.785)*(b.r+30))/40), i = y*sl+x; if(x < 0 || y < 0 || x >= sl || y >= ra || !uvnitr(i) || T[i] === 4 || vid[i]) continue; vid[i] = 1; byl.push(i); F.push(i); }
+    while(F.length){ const i = F.pop(), x = i%sl, y = i/sl|0; for(const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const p = x+a, q = y+b, j = q*sl+p; if(p < 0 || q < 0 || p >= sl || q >= ra || vid[j]) continue; const v = T[j]; if(v === 4) continue; if(uvnitr(j)){ vid[j] = 1; byl.push(j); F.push(j); } else if(v === 2 || v === 6 || v === 3){ reg[j] = 2; zle = true; } else R.add(j); } } let nk = 0; for(const i of R) if(T[i] < 2) nk++; if(nk > 460) return {chyba: "Město je moc rozlezlé, tak dlouhou zeď vesničané nepostaví."}; }
+  if(zle) return {chyba: "Tady se město zdí uzavřít nedá, něco překáží."};
+  const je = (x, y) => x >= 0 && y >= 0 && x < sl && y < ra && R.has(y*sl+x), volno = (x, y) => { const v = t(x, y); return v === 0 || v === 1; }, K = [...R].map(i => ({x: i%sl, y: i/sl|0})), NK = K.filter(q => T[q.y*sl+q.x] < 2), br = [], vez = [];
+  if(!NK.length) return {plan: [], dvorek: 0, stred: {x: S.x, y: S.y}, jadro: CO.map(b => b.id), kusu: 0, bran: 0, pripojeno: 0, zvlast: 0};
+  const brany = [...R].filter(i => T[i] === 7).map(i => ({x: i%sl, y: i/sl|0})), daleko = (q, d) => brany.every(g => Math.hypot(g.x-q.x, g.y-q.y) >= d) && br.every(g => Math.hypot(g.x-q.x, g.y-q.y) >= d), jde = (q, d, k) => { const [a, b] = ZDI.SM[d]; for(let i = -k; i <= k; i++) if(!je(q.x+a*i, q.y+b*i) || Math.abs(i) < 2 && ![0, 1, 5].includes(t(q.x+a*i, q.y+b*i))) return false; return volno(q.x-b, q.y+a) && volno(q.x+b, q.y-a); };
+  /* zbořená brána se vrátí tam, kde byla */
+  for(const r of H.zdRuiny||[]) if(r[0] === "brana"){ const q = {x: Math.floor(r[1]/40), y: Math.floor(r[2]/40), d: ZDI.smer({kind: "brana", x: r[1], y: r[2], side})}; if([-1, 0, 1].every(i => { const x = q.x+ZDI.SM[q.d][0]*i, y = q.y+ZDI.SM[q.d][1]*i; return je(x, y) && t(x, y) < 2; })) br.push(q); }
+  /* nové město: na každé straně jedna brána uprostřed rovného kusu */
+  const cx = nove ? (x0+x1)/2 : NK.reduce((s, q) => s+q.x, 0)/NK.length, cy = nove ? (y0+y1)/2 : NK.reduce((s, q) => s+q.y, 0)/NK.length;
+  if(nove && !brany.length) for(const f of [q => q.y < cy && 0, q => q.y > cy && 0, q => q.x < cx && 1, q => q.x > cx && 1]){ let nj = null, nv = 1e9; for(const q of K){ const d = f(q); if(d === false || !jde(q, d, 2) || !daleko(q, 7)) continue; const v = d ? Math.abs(q.y-cy) : Math.abs(q.x-cx); if(v < nv){ nv = v; nj = {x: q.x, y: q.y, d}; } } if(nj) br.push(nj); }
+  /* nová čtvrť: brána ven aspoň na každých 16 políčcích nové zdi, nejradši uprostřed rovného kusu */
+  const uNove = q => { for(const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if(q.x+a >= 0 && q.x+a < sl && q.y+b >= 0 && q.y+b < ra && vid[(q.y+b)*sl+q.x+a] && reg[(q.y+b)*sl+q.x+a] === 2) return true; return false; };
+  if(pripojeno || zvlast) for(const [k, od] of [[2, 16], [1, 20]]) for(let i = 0; i < 8; i++){ let nj = null, nv = -1; for(const q of NK){ if(!uNove(q) || !daleko(q, od)) continue; for(let d = 0; d < 4; d++){ if(!jde(q, d, k)) continue; const [a, b] = ZDI.SM[d]; let v = d < 2 ? 1 : 0; for(let j = 3; j < 9 && je(q.x+a*j, q.y+b*j) && je(q.x-a*j, q.y-b*j); j++) v++; if(v > nv){ nv = v; nj = {x: q.x, y: q.y, d}; } } } if(!nj) break; br.push(nj); }
+  if(!br.length && !brany.length) for(const q of K){ const d = [0, 1, 2, 3].find(d => jde(q, d, 1)); if(d !== undefined){ br.push({x: q.x, y: q.y, d}); break; } }
+  /* a brána mezi čtvrtí a městem ve staré zdi, ať se nemusí chodit kolem */
+  const NQ = NK.filter(uNove); let pruchod = 0; if(pripojeno){ const tam = (x, y, v) => x >= 0 && y >= 0 && x < sl && y < ra && reg[y*sl+x] === v && vid[y*sl+x] && [0, 1].includes(T[y*sl+x]), mezi = (q, d) => { const [a, b] = ZDI.SM[d]; return tam(q.x-b, q.y+a, 1) && tam(q.x+b, q.y-a, 2) || tam(q.x-b, q.y+a, 2) && tam(q.x+b, q.y-a, 1); }; let ma = false; const C = []; for(let i = 0; i < n; i++){ if(T[i] !== 5 && T[i] !== 7) continue; const q = {x: i%sl, y: i/sl|0}; for(let d = 0; d < 4; d++) if(mezi(q, d)){ if(T[i] === 7) ma = true; else if([-1, 1].every(k => t(q.x+ZDI.SM[d][0]*k, q.y+ZDI.SM[d][1]*k) === 5)) C.push({x: q.x, y: q.y, d}); } }
+    if(!ma && C.length){ let sx = 0, sy = 0; for(const q of C){ sx += q.x; sy += q.y; } sx /= C.length; sy /= C.length; C.sort((a, b) => Math.hypot(a.x-sx, a.y-sy)+(a.d > 1 ? 1.5 : 0)-Math.hypot(b.x-sx, b.y-sy)-(b.d > 1 ? 1.5 : 0)); br.push(C[0]); pruchod = 1; } }
+  /* pořadí: kus vedle kusu, ať zedníci neběhají sem a tam */
+  const pod = new Set(), stred = new Map(); for(const b of br){ for(const i of [-1, 0, 1]) pod.add((b.y+ZDI.SM[b.d][1]*i)*sl+b.x+ZDI.SM[b.d][0]*i); stred.set(b.y*sl+b.x, b); }
+  const Z = NK.concat(br.filter(b => T[b.y*sl+b.x] === 5)), plan = []; let p = Z.find(q => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => t(q.x+a, q.y+b) === 5))||Z[0]; while(p){ const i = p.y*sl+p.x, b = stred.get(i); if(b) plan.push({kind: "brana", x: b.x*40+20+b.d, y: b.y*40+20}); else if(!pod.has(i) && T[i] < 2) plan.push({kind: "hradba", x: p.x*40+20, y: p.y*40+20}); const k = Z.indexOf(p); Z[k] = Z[Z.length-1]; Z.pop(); let nj = null, nd = 1e9; for(const q of Z){ const d = (q.x-p.x)**2+(q.y-p.y)**2; if(d < nd){ nd = d; nj = q; } } p = nj; }
+  /* věže dovnitř do rohů */
+  if(maBudovu(side, "vez") && (nove || NQ.length > 14)) for(const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){ let nj = null, nv = -1e9; for(const q of nove ? K : NQ){ const v = (q.x-cx)*a+(q.y-cy)*b; if(v > nv){ nv = v; nj = q; } } if(!nj) continue;
+    /* mezi věží, zdí a domy musí projít i slon */
+    for(const dl of [92, 120, 150]){ const x = nj.x*40+20-a*dl, y = nj.y*40+20-b*dl, c = Math.floor(y/40)*sl+Math.floor(x/40); if(V.some(q => !BUD[q.kind].plocha && dist2(q.x, q.y, x, y) < q.r+82) || K.some(q => dist2(q.x*40+20, q.y*40+20, x, y) < 86)) continue; if(vid[c] && !vez.some(q => dist2(q.x, q.y, x, y) < 200) && !G.budovy.some(q => !q.mrtvy && q.side === side && q.kind === "vez" && dist2(q.x, q.y, x, y) < 260) && mistoVolne("vez", x, y)){ vez.push({kind: "vez", x, y, extra: true}); break; } } }
+  const pr = nove ? {x: S.x, y: S.y} : {x: cx*40+20, y: cy*40+20};
+  return {plan: plan.concat(vez), dvorek: 0, stred: pr, jadro: CO.map(b => b.id), kusu: plan.length, bran: br.length, pripojeno: nove ? 0 : pripojeno, zvlast, pruchod};
+};
+/* co nepřítel zbořil, to si hradba pamatuje – „Obehnat město" to pak postaví na stejném místě */
+ZDI.ruina = function(side, kind, x, y){ const H = G.hraci[side]; if(!H) return; const R = H.zdRuiny = H.zdRuiny||[]; if(!R.some(r => r[1] === x && r[2] === y)) R.push([kind, x, y]); if(R.length > 500) R.shift(); };
+const zabijPredRuinou = zabij;
+zabij = function(e, kdo){ if(e && kdo && !e.mrtvy && e.hotova && e.side >= 0 && ZDI.je(e) && !SYNC.jsemKlient()) ZDI.ruina(e.side, e.kind, e.x, e.y); return zabijPredRuinou.apply(this, arguments); };
+const zrusOpevneniPredZdmi = zrusOpevneni;
+zrusOpevneni = function(side){ const O = G.hraci[side] && G.hraci[side].opevneni; if(O) for(const p of O.fronta) if(BUD[p.kind].zed) ZDI.ruina(side, p.kind, p.x, p.y); return zrusOpevneniPredZdmi.apply(this, arguments); };
 /* drží plán? pustí se vlna od radnice a nesmí se dostat ven */
 opevneniTesni = function(side, plan){
   const T = ZDI.druhy(side, true), sl = TEREN.sl, ra = TEREN.ra, Z = new Set(); for(const p of plan||[]) if(BUD[p.kind].zed) for(const [x, y] of ZDI.bunky({kind: p.kind, x: p.x, y: p.y, side})) Z.add(y*sl+x); const D = G.budovy.find(b => b.side === side && !b.mrtvy && b.kind === "radnice")||G.budovy.find(b => b.side === side && !b.mrtvy); if(!D) return {tesni: false};
-  const i0 = Math.floor(D.y/40)*sl+Math.floor(D.x/40), vid = new Set([i0]), F = [i0]; while(F.length){ const i = F.pop(), x = i%sl, y = i/sl|0; if(vid.size > 6000) return {tesni: false, duvod: "díra"}; for(const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const p = x+a, q = y+b, j = q*sl+p; if(p < 0 || q < 0 || p >= sl || q >= ra || vid.has(j) || Z.has(j) || T[j] >= 4) continue; vid.add(j); F.push(j); } } return {tesni: true, plocha: vid.size};
+  const i0 = Math.floor(D.y/40)*sl+Math.floor(D.x/40), vid = new Set([i0]), F = [i0]; while(F.length){ const i = F.pop(), x = i%sl, y = i/sl|0; if(vid.size > 16000) return {tesni: false, duvod: "díra"}; for(const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const p = x+a, q = y+b, j = q*sl+p; if(p < 0 || q < 0 || p >= sl || q >= ra || vid.has(j) || Z.has(j) || T[j] >= 4) continue; vid.add(j); F.push(j); } } return {tesni: true, plocha: vid.size};
 };
 zacniOpevneni = function(side){
-  const H = G.hraci[side], v = H && naplanujOpevneni(side); if(!v) return false; if(v.chyba){ ROZ.rekni(side, v.chyba, "zle"); return false; } if(!v.kusu){ ROZ.rekni(side, "🏰 Kolem města už zeď nebo voda je, není co stavět.", "dobre"); return false; }
+  const H = G.hraci[side], v = H && naplanujOpevneni(side); if(!v) return false; if(v.chyba){ ROZ.rekni(side, v.chyba, "zle"); return false; } if(!v.kusu){ ROZ.rekni(side, "🏰 Kolem dokola už je zeď nebo voda, není co stavět.", "dobre"); return false; }
   const S = new Set(H.opevIds||[]), L = G.jednotky.filter(u => u.side === side && u.kind === "vesnican" && !u.mrtvy && !u.naPalube && S.has(u.id)); H.opevIds = null; const lide = (L.length ? L : ZDI.zednici(side, v.stred, 4)).map(u => u.id), C = {}; for(const p of v.plan){ const c = cenaBudovy(p.kind, side); for(const s in c) C[s] = (C[s]||0)+c[s]; }
   H.opevneni = {fronta: v.plan, cas: 0, cekam: 0, lide, tesnilo: opevneniTesni(side, v.plan).tesni}; H.zdiZav3 = 0;
-  ROZ.rekni(side, "🏰 Stavíme hradby: "+ZDI.slovo(v.kusu)+", "+v.bran+(v.bran === 1 ? " brána" : v.bran < 5 && v.bran ? " brány" : " bran")+". Celkem "+Object.keys(C).filter(s => C[s] > 0).map(s => IKONA[s]+" "+C[s]).join(" ")+(H.res.drevo < (C.drevo||0) || H.res.zelezo < (C.zelezo||0) ? ". Staví se, jak budou suroviny." : ""), "dobre"); return true;
+  ROZ.rekni(side, (v.pripojeno ? "🏰 Připojujeme domy venku k hradbám: " : v.zvlast && !v.pripojeno && ZDI.uzavreno(side) ? "🏰 Vzdálená základna dostane vlastní zeď: " : "🏰 Stavíme hradby: ")+ZDI.slovo(v.kusu)+", "+v.bran+(v.bran === 1 ? " brána" : v.bran < 5 && v.bran ? " brány" : " bran")+". Celkem "+Object.keys(C).filter(s => C[s] > 0).map(s => IKONA[s]+" "+C[s]).join(" ")+(H.res.drevo < (C.drevo||0) || H.res.zelezo < (C.zelezo||0) ? ". Staví se, jak budou suroviny." : ""), "dobre"); return true;
 };
 ZDI.krokOpevneni = function(side, H, dt){
-  const O = H.opevneni; O.cas -= dt; if(O.cas > 0) return; O.cas = .4; const T = this.druhy(side, true); let dal = 0;
-  while(O.fronta.length && dal < 6){ const p = O.fronta[0], c = cenaBudovy(p.kind, side), zed = !!BUD[p.kind].zed; let mam = true; for(const s in c) if(H.res[s] < c[s]) mam = false; if(!mam){ if(p.kind === "vez" && !G.budovy.some(b => b.side === side && !b.mrtvy && !b.hotova && this.je(b))){ O.fronta.length = 0; } break; }
+  const O = H.opevneni; O.cas -= dt; if(O.cas > 0) return; O.cas = .4; const T = this.druhy(side, true); let dal = 0; const rez = H.bot ? 45 : 0, kl = H.bot && H.mozek && (H.mozek.hrozba||[]).length;      // počítač si nechá něco i na vojáky a při útoku nezačíná další kusy
+  while(O.fronta.length && dal < (H.bot ? 2 : 6) && !kl){ const p = O.fronta[0], c = cenaBudovy(p.kind, side), zed = !!BUD[p.kind].zed; let mam = true; for(const s in c) if(H.res[s] < c[s]+(c[s] ? rez : 0)) mam = false; if(!mam){ if(p.kind === "vez" && !G.budovy.some(b => b.side === side && !b.mrtvy && !b.hotova && this.je(b))){ O.fronta.length = 0; } break; }
     O.fronta.shift(); dal++; const ja = G.ja; G.ja = side; let ok; try{ ok = zed || mistoVolne(p.kind, p.x, p.y); } finally{ G.ja = ja; } if(!ok) continue;
-    if(zed){ const C = this.bunky({kind: p.kind, x: p.x, y: p.y, side}), V = C.map(([a, b]) => this.typNa(a, b, T)); if(V.some(v => v === 2 || v === 3 || v === 6)){ O.znovu = 1; continue; } if(!V.every(v => v < 2 || p.kind === "brana" && v === 5)) continue; this.poloz(side, p.kind, [[p.x, p.y]], []); }
+    if(zed){ const C = this.bunky({kind: p.kind, x: p.x, y: p.y, side}), V = C.map(([a, b]) => this.typNa(a, b, T)); if(V.some(v => v === 2 || v === 3 || v === 6)){ O.znovu = 1; this.ruina(side, p.kind, p.x, p.y); continue; } if(!V.every(v => v < 2 || p.kind === "brana" && v === 5)) continue; this.poloz(side, p.kind, [[p.x, p.y]], []); }
     else{ for(const s in c) H.res[s] -= c[s]; pridejBudovu(p.kind, side, p.x, p.y, false); } }
   /* parta zedníků: kdo zrovna nestaví, vezme si nejbližší kus */
   const N = G.budovy.filter(b => b.side === side && !b.mrtvy && !b.hotova && (this.je(b) || b.kind === "vez")); let L = G.jednotky.filter(u => O.lide.includes(u.id) && !u.mrtvy && u.kind === "vesnican"); if(!L.length && N.length){ L = this.zednici(side, N[0], 3); O.lide = L.map(u => u.id); }
@@ -59691,6 +59765,211 @@ const natocBPredZdmi = R3.natocB;
 R3.natocB = function(b){ if(b.kind === "brana") return b.yaw3 = ZDI.YAW[ZDI.smer(b)]; return natocBPredZdmi.call(this, b); };
 /* jak vysoko je panáček, který zrovna přelézá zeď (pozná se jen z polohy, takže i u kamaráda a ve filmu) */
 R3.naZdi = function(e){ const L = this.zdiMapa.get(ZDI.k(Math.floor(e.x/40), Math.floor(e.y/40))); if(!L) return 0; let m = 99; for(const o of L) if(o.a.hotova && o.b.hotova && !o.a.mrtvy && !o.b.mrtvy) m = Math.min(m, ZDI.odUseku(o.s, e.x, e.y)); return m < 21 ? Math.min(1, (21-m)/9)*42 : 0; };
+
+/* ============================================================
+   130) POČÍTAČE A HRADBY  (v178)
+   „bot neumi pouzivat tlacitko" – počítače si samy obeženou město hradbou. Používají úplně stejné „Obehnat město" jako hráč (p99):
+   platí stejně, staví to jejich vesničané a zeď má stejná pravidla.
+   - slabší počítače začnou později a staví menší kruh s méně zedníky, nejsilnější brzy a s velkou zásobou místa;
+   - co jim nepřítel prorazí, po útoku zase zazdí a poškozené kusy opraví;
+   - nové domy dávají přednostně dovnitř; když jich venku přibude, připojí je k hradbám.
+   ============================================================ */
+const HRADBOT = {
+  KDY:  [600, 480, 380, 300, 250, 210],
+  LIDI: [2, 3, 3, 4, 5, 6],
+  MISTO:[150, 190, 240, 280, 300, 320],
+  NEJ:  [90, 100, 120, 140, 160, 180],
+  /* zadá stavbu; o = {jenOprava} */
+  zacni(si, H, m, s, U, o){
+    const v = naplanujOpevneni(si, o); if(v.chyba || !v.kusu || v.kusu > this.NEJ[U.um] || !m.zd && !v.bran || !opevneniTesni(si, v.plan).tesni) return false;
+    const n = v.kusu < 7 ? 2 : Math.max(2, Math.min(this.LIDI[U.um], Math.round(s.ves.length/4)));
+    H.opevneni = {fronta: v.plan, cas: 0, cekam: 0, lide: ZDI.zednici(si, v.stred, n).map(u => u.id), tesnilo: true, kol: 1}; H.zdiZav3 = 0; m.zd = 1; return true;
+  },
+  krok(si, H, m, s, U){
+    if(H.opevneni || m.zdKdy > G.cas && m.zdKdy < G.cas+400 || (m.hrozba||[]).length || !s.h.radnice || !maBudovu(si, "hradba")) return; m.zdKdy = G.cas+9; const R = H.res, N = s.ves.length;
+    if(!m.zd){
+      if(G.cas < this.KDY[U.um]*(m.povaha === "obrance" ? .75 : 1)+si*9 || N < Math.min(12, U.ves*.7) || !s.h.kasarna || R.drevo < 190 || R.zelezo < 60) return;
+      for(const r of [1, .6, 0]){ m.zdR = Math.round(this.MISTO[U.um]*r); if(this.zacni(si, H, m, s, U)) return; } m.zdKdy = G.cas+90; return;
+    }
+    /* díry po nepříteli */
+    if((H.zdRuiny||[]).length && R.drevo > 90 && !(m.zdOpr > G.cas && m.zdOpr < G.cas+100)){ m.zdOpr = G.cas+35; if(this.zacni(si, H, m, s, U, {jenOprava: 1})) return; }
+    /* poškozené kusy opraví jeden dva lidé */
+    if(U.um >= 1 && R.drevo > 120) for(const b of (s.Z||[]).filter(b => b.hotova && b.hp < b.maxHp*.7).slice(0, 2)){ if(s.ves.some(v => v.stav === "stav" && v.cilE === b)) continue; const u = ZDI.zednici(si, b, 1)[0]; if(u){ u.stav = "stav"; u.cilE = b; u.hlidka = null; u.tezar = false; u.slotBId = null; } }
+    /* domy, které už se dovnitř nevešly */
+    if(U.um >= 2 && R.drevo > 420 && R.zelezo > 130 && !(m.zdVen > G.cas && m.zdVen < G.cas+300)){ m.zdVen = G.cas+60; const L = this.uvnitr(si, s); if(L && s.B.filter(b => b.hotova && b.kind !== "tabor" && b.kind !== "pristav" && b.kind !== "most" && !L.je(b.x, b.y)).length > 3 && !this.zacni(si, H, m, s, U)) m.zdVen = G.cas+240; }
+  },
+  /* kdo je uvnitř hradeb: stejná oblast jako radnice; null = zeď ještě není zavřená */
+  uvnitr(si, s){
+    if(!s.Z || s.Z.length < 6 || !TEREN.pripraven || !ZDI.hlidej()) return null; const D = s.B.find(b => b.kind === "radnice" && b.hotova); if(!D) return null; const L = ZDI.oblast(null), o = L[ZDI.kde(D.x, D.y, null, L)]; if(!o || L.vel[o] > 1500) return null;
+    return {x: D.x, y: D.y, je: (x, y) => { const p = L[ZDI.kde(x, y, null, L)]; return p > 0 && L.vel[p] < 1500; }};
+  },
+  dovnitr(si, m, s, kind, kde, C){
+    if(!m.zd || kde || kind === "pristav" || kind === "radnice" || !C.length) return; const L = this.uvnitr(si, s); if(L) for(const c of C) if(!L.je(c.x, c.y)) c.c += 260;
+  },
+  /* dům nepřekáží zdi ani bráně, i když tam zrovna je jen díra nebo plán */
+  vCeste(H, c, r){ const blok = (k, x, y) => Math.abs(x-c.x) < 170 && dist2(x, y, c.x, c.y) < r+(k === "brana" ? 85 : 32); for(const p of H.zdRuiny||[]) if(blok(p[0], p[1], p[2])) return true; if(H.opevneni) for(const p of H.opevneni.fronta) if(blok(p.kind, p.x, p.y)) return true; return false; }
+};
+const hospodarPredHradbami = MOZEK.hospodar;
+MOZEK.hospodar = function(si, H, m, s, U){ const r = hospodarPredHradbami.apply(this, arguments); try{ HRADBOT.krok(si, H, m, s, U); }catch(e){ if(this.chyb++ < 20) console.error("HRADBOT", e); } return r; };
+/* ============================================================
+   131) VELKÉ OKOUSANÉ OSTROVY + PŘESNÉ NÁHLEDY MAP  (v178)
+   Pět map s jedním velkým nepravidelným ostrovem uprostřed a různými ostrůvky
+   kolem. Tvar vychází ze semínka hry, takže je pokaždé trochu jiný, ale u všech
+   hráčů stejný. Mapy se přidávají ZA nakreslenou mapu, ať staré uložené hry sedí.
+   ============================================================ */
+const OSTROV = {
+  O: [], prvni: 0,
+  /* rx, ry = velikost ostrova (výška mapy = 1), kde = základny na velkém ostrově, nebo každý na svém kolem dokola */
+  mapy: [
+    {jm: "Okousaný ostrov", popis: "Velký ostrov jako okousaná sušenka, kolem něj ostrůvky s pokladem", zeme: "#5f9e4f", biom: "louka", lesy: 1.2, zlato: 1.1, zelezo: 1.1, tv: {rx: .54, ry: .385, kousu: 9, kus: [.06, .12], ostr: 9}},
+    {jm: "Drápatý ostrov", popis: "Moře se zařezává hluboko do pralesa, lodě doplují skoro až k hradu", zeme: "#3f8a3c", biom: "dzungle", lesy: 1.6, zlato: 1.1, zelezo: 1, tv: {rx: .56, ry: .40, kousu: 3, kus: [.05, .08], drapu: 7, ostr: 7}},
+    {jm: "Srdce oceánu", popis: "Každý má svůj ostrov, uprostřed čeká velký a plný zlata", zeme: "#8fa855", biom: "step", lesy: 1.1, zlato: 1.6, zelezo: 1.1, stred: "zlato", tv: {rx: .40, ry: .27, kousu: 7, kus: [.05, .09], ostr: 6, kolem: true}},
+    {jm: "Ledový kráter", popis: "Zasněžený ostrov, uprostřed jezero a v něm ostrůvek", zeme: "#b9d4dd", biom: "snih", lesy: .9, zlato: 1.1, zelezo: 1.4, tv: {rx: .57, ry: .41, kousu: 7, kus: [.05, .10], jezero: .105, ostr: 7}},
+    {jm: "Rozlomený ostrov", popis: "Obří ostrov popraskal na kusy. Postav most, nebo vypluj!", zeme: "#9a7d5a", biom: "rokle", lesy: 1, zlato: 1.1, zelezo: 1.5, tv: {rx: .58, ry: .41, kousu: 5, kus: [.05, .09], pruliv: 2, ostr: 8}}],
+  /* kdo kde začíná: dokola kolem středu, spojenci vedle sebe */
+  starty(n, mapa){
+    if(mapa.tv.kolem) return POZICE; const A = SVET_W/SVET_H, q = mapa.tv, P = [], a0 = n === 2 ? nah(-.6, .6)+(rnd() < .5 ? Math.PI : 0) : mapa.tv.pruliv && n <= 4 ? nah(-.25, .25)+Math.PI/4 : nah(0, 6.283);
+    const kdo = G.hraci.map((h, i) => i).sort((a, b) => (G.hraci[a].tym||a+1)-(G.hraci[b].tym||b+1) || a-b);
+    kdo.forEach((i, k) => { const a = a0+k/n*6.283; P[i] = {x: .5+Math.cos(a)*(q.rx-.165)/A, y: .5+Math.sin(a)*(q.ry-.155)}; }); return P;
+  },
+  teren(T, mapa){
+    pripravSum(); const q = mapa.tv, sl = T.sl, ra = T.ra, n = sl*ra, B = T.bunky, A = SVET_W/SVET_H, S = [nah(0, 1), nah(0, 1), nah(0, 1), nah(0, 1)], C = Math.cos, Si = Math.sin; T.jeVoda = true;
+    const Z = ZAKL.map(z => [z.x/SVET_H-A/2, z.y/SVET_H-.5]), us = (x, y, a, b, c, d) => { const X = c-a, Y = d-b, l = X*X+Y*Y, t = l ? klam(((x-a)*X+(y-b)*Y)/l, 0, 1) : 0; return [Math.hypot(a+X*t-x, b+Y*t-y), t]; };
+    /* okousané kraje, dlouhé drápy moře a průlivy */
+    const K = [], D = [], L = []; let a0 = nah(0, 6.283); for(let i = 0; i < q.kousu; i++){ const a = a0+(i+nah(-.3, .3))/q.kousu*6.283, s = nah(.92, 1.08); K.push([C(a)*q.rx*s, Si(a)*q.ry*s, nah(q.kus[0], q.kus[1])]); }
+    a0 = nah(0, 6.283); for(let i = 0; i < (q.drapu||0); i++){ const a = a0+(i+nah(-.25, .25))/q.drapu*6.283, h = nah(.30, .55), o = a+nah(-.35, .35); D.push([C(a)*q.rx*1.15, Si(a)*q.ry*1.15, C(o)*q.rx*h, Si(o)*q.ry*h, nah(.030, .048)]); }
+    a0 = nah(-.2, .2); for(let i = 0; i < (q.pruliv||0); i++){ const a = a0+i*Math.PI/q.pruliv; L.push([C(a), Si(a), nah(-.03, .03)]); }
+    const sum = (x, y) => (sum3(x*.62+S[0], y*.62+S[1], 0)-.5)*.80+(sum3(x*1.9+S[2], y*1.9+S[3], 1)-.5)*.42, W = (x, y) => (sum3(x*1.4+S[3], y*1.4+S[0], 1)-.5);
+    const hlavni = (x, y) => {
+      const h = sum(x, y), w = W(x, y); let f = 1-Math.hypot(x/q.rx, y/q.ry)+h; for(const k of K) f = Math.min(f, (Math.hypot(x-k[0], y-k[1])/k[2]-1)*.5+w*.7);
+      for(const d of D){ const u = us(x+w*.05, y-w*.05, d[0], d[1], d[2], d[3]); f = Math.min(f, (u[0]/(d[4]*(1.5-u[1]))-1)*.4); }
+      if(q.jezero) f = Math.min(f, (Math.hypot(x/1.35, y)/q.jezero-1)*.8+w*.6);
+      /* u základen a na cestě mezi nimi je vždycky pevná zem */
+      if(!q.kolem) for(const z of Z){ f = Math.max(f, (1-Math.hypot(x-z[0], y-z[1])/.145)*1.3+w*.55); if(!q.jezero && !q.pruliv){ const u = us(x+w*.10, y-w*.10, z[0], z[1], 0, 0); f = Math.max(f, (1-u[0]/.062)*.8); } }
+      for(const l of L){ const o = -l[1]*x+l[0]*y+l[2]+(sum3((l[0]*x+l[1]*y)*.55+S[2], l[0]+S[1], 0)-.5)*.22; f = Math.min(f, (Math.abs(o)/.026-1)*.5+w*.35); }
+      if(q.kolem) for(const z of Z) f = Math.min(f, (Math.hypot(x-z[0], y-z[1])/.215-1)*1.5);
+      return f;
+    };
+    /* ostrůvky: každý jinak velký a jinak křivý, vždycky s mořem kolem */
+    const I = []; if(q.jezero) I.push([0, 0, .042, 0]); if(q.kolem) for(const z of Z) I.push([z[0], z[1], .138, 1]);
+    for(let k = 0, c = 0; k < 400 && c < q.ostr; k++){
+      const r = nah(.032, .085)*(k > 200 ? .7 : 1), x = nah(-A/2+r+.05, A/2-r-.05), y = nah(-.5+r+.05, .5-r-.05); if(I.some(i => Math.hypot(i[0]-x, i[1]-y) < i[2]+r+.055)) continue; let ok = hlavni(x, y) < 0; for(let a = 0; a < 6.28 && ok; a += .523) if(hlavni(x+C(a)*(r*1.5+.03), y+Si(a)*(r*1.5+.03)) > 0) ok = false; if(ok){ I.push([x, y, r, 0]); c++; }
+    }
+    for(let cy = 0; cy < ra; cy++) for(let cx = 0; cx < sl; cx++){
+      const x = (cx+.5)/sl*A-A/2, y = (cy+.5)/ra-.5; let f = hlavni(x, y), w = null; for(const i of I){ const dx = x-i[0], dy = y-i[1]; if(Math.abs(dx) > i[2]*1.6 || Math.abs(dy) > i[2]*1.6) continue; if(w === null) w = (sum3(x*3.1+S[1], y*3.1+S[2], 1)-.5)*1.1+(sum3(x*7+S[0], y*7+S[3], 1)-.5)*.8; const h = Math.hypot(dx, dy)/i[2]; f = Math.max(f, Math.min(1.12-h+w*(i[3] ? .75 : 1.5), 1.55-h)); }
+      if(cx < 3 || cy < 3 || cx > sl-4 || cy > ra-4) f = -1; B[cy*sl+cx] = f > 0 ? 0 : 1;
+    }
+    /* drobné kaluže a kamínky v moři pryč */
+    const V = new Uint8Array(n), F = []; for(let i = 0; i < n; i++){ if(V[i]) continue; const t = B[i]; F.length = 0; F.push(i); V[i] = 1; for(let h = 0; h < F.length; h++){ const j = F[h], x = j%sl; for(const z of [x > 0 ? j-1 : -1, x < sl-1 ? j+1 : -1, j-sl, j+sl]) if(z >= 0 && z < n && !V[z] && B[z] === t){ V[z] = 1; F.push(z); } } if(F.length < (t ? 22 : 14)) for(const j of F) B[j] = t ? 0 : 1; }
+    this.O = I.filter(i => !i[3]).map(i => [(i[0]+A/2)*SVET_H, (i[1]+.5)*SVET_H, i[2]*SVET_H]);
+  },
+  /* na každém ostrůvku něco čeká */
+  suroviny(){ this.O.forEach((o, i) => { zilaZdroje(i%2 ? "zelezo" : "zlato", o[0], o[1], 6); shlukStromu(o[0]+nah(-.4, .4)*o[2], o[1]+nah(-.4, .4)*o[2], 9, o[2]*.9); }); }
+};
+OSTROV.prvni = MAPY.length;
+for(const m of OSTROV.mapy) MAPY.push(Object.assign({sirka: 4900, vyska: 3500, voda: "velky"}, m));
+
+/* ---------- PŘESNÝ NÁHLED ----------
+   „když si mapu vybíráš, ať je přesně vidět, jak vypadá“: svět se nanečisto postaví
+   úplně stejně jako po stisku HRÁT (stejné semínko, velikost, hráči) a nakreslí ho
+   stejný malíř jako mapku ve hře. Dělá se po jednom, ať se výběr neseká. */
+const NAHLED = {
+  P: new Map(), cv: new Map(), bezi: 0, ms: 0,
+  hraci(){ const H = lobbyHraci.map(h => novyHrac(Object.assign({}, h))); if(H.length < 2) H.push(novyHrac({jm: "Počítač", bot: true, civ: CIVKEYS[0], barva: 1, tym: 2})); return H; },
+  klic(i, maly){ return [i, G.seed, maly ? 0 : G.velikost, G.obt, chce3D() ? 3 : 2, i === VLASTNI.I ? VLASTNI.ko : "", lobbyHraci.map(h => h.tym+(h.bot ? "b" : "")).join()].join("|"); },
+  /* postaví svět, obkreslí ho a všechno vrátí, jak bylo */
+  postav(i, vel, sirka){
+    const kG = ["mapa", "velikost", "hraci", "ents", "jednotky", "budovy", "zdroje", "strely", "sel", "nextId", "cas", "ja"], g = {}; for(const k of kG) g[k] = G[k];
+    const objekty = [TEREN, KRAJ, MOSTY, ROK, OBL], bylo = objekty.map(o => Object.assign({}, o)), kR = ["reky", "mosty", "vodopady", "hejna", "skoky", "velryby", "tlupy", "vlnyV", "velC", "hejC", "hory", "zap", "mriz", "dekorace", "postavMosty", "postavVodopady"], r = {}; for(const k of kR) r[k] = R3[k];
+    const s = _seed, W = SVET_W, H = SVET_H, Z = ZAKL, st = SVET.style.cssText, fn = [vytvorEl, pridejDekoraci, KULISY.pridej, nekdoSkryt, nekdoLeta], atrapa = document.createElement("div"); atrapa.innerHTML = "<i></i>"; let v = null;
+    try{
+      G.mapa = i; G.velikost = vel; G.hraci = this.hraci(); G.ents = []; G.jednotky = []; G.budovy = []; G.zdroje = []; G.strely = []; G.sel = []; G.nextId = 1; G.cas = 0; G.ja = 0;
+      vytvorEl = e => { e.el = atrapa; e.svgEl = atrapa.firstChild; }; pridejDekoraci = () => { nahI(0, 2); }; KULISY.pridej = () => {}; TEREN.vykresliVrstvu = () => {}; TEREN.mini = TEREN.mini3 = TEREN.miniRok = null; TEREN.oblast = TEREN._oblFronta = null;
+      R3.zap = chce3D() && nactiThree(); R3.mriz = null; R3.dekorace = []; R3.postavMosty = R3.postavVodopady = () => {}; KRAJ.tTeren = KRAJ.tPuda = null; if(!KRAJ.tSum) KRAJ.tSum = {};
+      seedni(G.seed || 12345); postavSvet(); if(R3.zap) R3.postavKrajinu();
+      const vyska = Math.round(sirka*SVET_H/SVET_W), c = document.createElement("canvas"), x = c.getContext("2d"); c.width = sirka; c.height = vyska; x.fillStyle = MAPY[i].zeme; x.fillRect(0, 0, sirka, vyska); const o = TEREN.miniObrazek(sirka, vyska); if(o && o.width) x.drawImage(o, 0, 0, sirka, vyska);
+      const kx = sirka/SVET_W, ky = vyska/SVET_H, t = Math.max(1.3, 34*kx); for(const [d, b, m] of [["strom", biomMapy() === "snih" ? "rgba(70,112,96,.9)" : "rgba(30,80,38,.8)", 1], ["zlato", "#ffd23f", 1.35], ["zelezo", "#dfe8f2", 1.35]]){ x.fillStyle = b; for(const z of G.zdroje) if(z.kind === d) x.fillRect(z.x*kx-t*m/2, z.y*ky-t*m/2, t*m, t*m); }
+      v = {c, S: ZAKL.map(z => [z.x/SVET_W, z.y/SVET_H]), otisk: this.otisk ? G.zdroje.map(z => z.kind+(z.x|0)+"_"+(z.y|0)).join() : 0, B: this.otisk ? Array.from(TEREN.bunky).join("") : 0};
+      for(const k of ["tTeren", "tPuda"]) if(KRAJ[k] && KRAJ[k].dispose) KRAJ[k].dispose();
+    }catch(e){ console.error("nahled:", e); this.chyba = String(e && e.stack || e); }
+    finally{
+      vytvorEl = fn[0]; pridejDekoraci = fn[1]; KULISY.pridej = fn[2]; nekdoSkryt = fn[3]; nekdoLeta = fn[4]; for(const k of kG) G[k] = g[k]; for(const k of kR) if(r[k] === undefined) delete R3[k]; else R3[k] = r[k];
+      objekty.forEach((o, k) => { for(const q of Object.keys(o)) if(!(q in bylo[k])) delete o[q]; Object.assign(o, bylo[k]); }); _seed = s; SVET_W = W; SVET_H = H; ZAKL = Z; SVET.style.cssText = st;
+    }
+    return v;
+  },
+  /* do políčka se nakreslí hotový obrázek a navrch vlaječky hráčů */
+  nakresli(cv, v, maly){
+    cv.width = v.c.width; cv.height = v.c.height; const x = cv.getContext("2d"), r = maly ? 4.5 : 8; x.drawImage(v.c, 0, 0);
+    v.S.forEach((s, k) => { const h = lobbyHraci[k], b = BARVY[h ? h.barva : 1] || BARVY[0], X = s[0]*cv.width, Y = s[1]*cv.height; x.fillStyle = "rgba(20,12,4,.75)"; x.beginPath(); x.arc(X, Y, r+1.6, 0, 6.284); x.fill(); x.fillStyle = b.h; x.beginPath(); x.arc(X, Y, r, 0, 6.284); x.fill(); if(!maly && h && h.id === mojeId){ x.fillStyle = "#fff"; x.font = "bold 12px Georgia"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("★", X, Y+.5); } });
+  },
+  chci(cv, i){
+    const maly = cv.width < 200 || !!cv.dataset.maly; if(maly) cv.dataset.maly = 1; cv.dataset.mapa = i; const x = cv.getContext("2d"), v = this.P.get(this.klic(i, maly)+maly);
+    if(v){ this.nakresli(cv, v, maly); cv.dataset.klic = this.klic(i, maly); return; } if(!cv.dataset.klic){ x.fillStyle = MAPY[i].voda ? "#3f8db4" : MAPY[i].zeme; x.fillRect(0, 0, cv.width, cv.height); } this.budik();
+  },
+  budik(){ if(!this.bezi) this.bezi = setTimeout(() => { this.bezi = 0; this.dalsi(); }, 30); },
+  dalsi(){
+    if(G.bezi) return; const L = document.getElementById("mLobby"); if(!L || !L.classList.contains("zap") || document.hidden) return; const M = document.getElementById("mapyMriz"), vel = document.querySelector("#velkyNahled canvas"); let cil = null; const okno = innerHeight+120;
+    const stary = c => c && c.dataset.mapa !== undefined && c.dataset.klic !== this.klic(+c.dataset.mapa, !!c.dataset.maly); if(stary(vel)) cil = vel; else for(const c of M.querySelectorAll("canvas")){ if(!stary(c)) continue; const b = c.getBoundingClientRect(); if(b.bottom > -120 && b.top < okno){ cil = c; break; } }
+    if(!cil) return; const i = +cil.dataset.mapa, maly = !!cil.dataset.maly, k = this.klic(i, maly), a = performance.now(); let v = this.P.get(k+maly);
+    if(!v){ v = this.postav(i, maly ? 0 : G.velikost, maly ? 168 : 480); if(v){ this.P.set(k+maly, v); if(this.P.size > 160) this.P.delete(this.P.keys().next().value); } } this.ms = performance.now()-a;
+    if(v) this.nakresli(cil, v, maly); cil.dataset.klic = k; this.bezi = setTimeout(() => { this.bezi = 0; this.dalsi(); }, maly ? Math.min(250, 12+this.ms) : 20);
+  },
+  /* změnil se počet hráčů, barva nebo velikost → překreslit */
+  zmena(){ const s = lobbyHraci.map(h => h.barva).join()+mojeId; if(s !== this.barvy){ this.barvy = s; for(const c of document.querySelectorAll("#mapyMriz canvas,#velkyNahled canvas")) if(c.dataset.klic) c.dataset.klic = "b"; } this.budik(); }
+};
+nakresliNahled = function(cv, mp, i){ NAHLED.chci(cv, i); };
+const kresliLobbyPredNahledem = kresliLobby;
+kresliLobby = function(){ const r = kresliLobbyPredNahledem.apply(this, arguments); NAHLED.zmena(); return r; };
+document.addEventListener("scroll", () => NAHLED.budik(), {capture: true, passive: true}); document.addEventListener("visibilitychange", () => NAHLED.budik()); addEventListener("resize", () => NAHLED.budik());
+{ const s = document.createElement("style"); s.textContent = `.mapaKarta canvas{height:auto;aspect-ratio:7/5}#velkyNahled{flex-wrap:wrap}#velkyNahled canvas{width:min(400px,100%);height:auto;aspect-ratio:7/5}#velkyNahled>div{flex:1 1 190px}.mapaKarta.nova{order:-1;position:relative}.mapaKarta.vlastniKarta{order:-2!important}.mapaKarta.nova::after{content:"NOVÁ";position:absolute;top:4px;right:4px;background:#b3261e;color:#fff;font:bold 9px sans-serif;padding:2px 5px;border-radius:6px}`; document.head.appendChild(s); }
+const kresliMapyPredOstrovy = kresliMapy;
+kresliMapy = function(){ const r = kresliMapyPredOstrovy.apply(this, arguments), m = document.getElementById("mapyMriz"); if(m) for(let i = 0; i < OSTROV.mapy.length; i++){ const d = m.children[OSTROV.prvni+i]; if(d) d.classList.add("nova"); } return r; };
+/* „přesně tahle mapa se bude hrát“ + kostka na jinou podobu */
+const kresliVelkyNahledPredPresnym = kresliVelkyNahled;
+kresliVelkyNahled = function(){
+  const r = kresliVelkyNahledPredPresnym.apply(this, arguments), v = document.getElementById("velkyNahled"), s = v && v.querySelectorAll(":scope > div > div"); if(!s || !s.length) return r; s[s.length-1].textContent = "👁️ Přesně tahle mapa se bude hrát. Barevná kolečka jsou hráči.";
+  if((G.rezim !== "multi" || NET.jsemHost) && !jeSvetovaMapa() && G.mapa !== VLASTNI.I){ const b = document.createElement("button"); b.className = "papirBtn"; b.id = "bJinaPodoba"; b.style.cssText = "margin-top:8px"; b.textContent = "🎲 JINÁ PODOBA"; b.title = "Stejný druh mapy, ale jinak vylosovaný"; b.onclick = () => { zvuk("klik"); G.seed = Math.floor(Math.random()*1e9); NET.oznam(); NAHLED.budik(); }; s[0].parentNode.appendChild(b); }
+  return r;
+};
+/* ============================================================
+   132) KRÁL A STRÁŽCE KRÁLE V BOJI  (v178)
+   „když krále napadne víc jednotek, seká se a nikomu nic neubírá“:
+   král honil střelce, který před ním pořád couval, a přitom si nevšímal
+   vojáků, co ho mlátili zblízka. A po každém zabitém se otočil domů. Teď sekne každého, na koho dosáhne –
+   i za běhu – a rozmach si chystá i cestou, ne až když doběhne.
+   Strážce to samé: cestou ke králi se nezastaví u každého, kdo ho praští
+   (dřív se točil tam a zpátky a neubral nic), ale seká kolem sebe.
+   ============================================================ */
+const KRALB = {
+  /* nejbližší nepřátelský panáček na dosah meče */
+  vedle(e){ let n = null, nd = 1e9; for(const o of G.jednotky){ if(o.mrtvy || o === e || Math.abs(o.x-e.x) > 90 || Math.abs(o.y-e.y) > 90 || o.naPalube || o.skryt || !jeNepritel(e.side, o.side) || !smiUtocit(e, o)) continue; const d = dist(e, o); if(d < nd && d <= dosahUtoku(e, o) && (!ZDI.n || ZDI.dosahne(e, o))){ nd = d; n = o; } } return n; },
+  pred(e){
+    if(e.stav !== "utok" || !e.cilE || e.cilE.mrtvy || !e.hlidka && e.kind === "kral" || dist(e, e.cilE) <= dosahUtokuBezp(e, e.cilE)) return;
+    const o = this.vedle(e); if(o) e.cilE = o;                                             // sám si vybral vzdáleného, ale někdo ho mlátí tady
+  },
+  /* padl mu soupeř a vedle stojí další → hned na něj, ne se otočit domů a nechat se mlátit do zad */
+  dalsi(e, bojoval){
+    if(e.kind === "hrdina"){ if(bojoval && !e.cilE && (e.stav === "jdi" || e.stav === "stoj")){ const o = this.vedle(e); if(o){ e.stav = "utok"; e.cilE = o; e.cil = null; e.cesta = null; } } return; }
+    if(!bojoval || e.stav !== "jdi" && e.stav !== "stoj" || e.cilE || e.utek || !e.straz || dist2(e.x, e.y, e.straz.x, e.straz.y) > KRAL_VODIK) return;
+    const o = this.vedle(e) || nepritelBlizko(e, 150); if(!o) return; e.stav = "utok"; e.cilE = o; e.cil = null; e.cesta = null; e.hlidka = {x: e.straz.x, y: e.straz.y};
+  },
+  po(e, cd0, dt){
+    if(e.mrtvy || !(e.cd > 0) && e.stav !== "utok" && e.stav !== "jdi") return; if(e.cd > 0){ if(e.cd === cd0) e.cd = Math.max(0, e.cd-dt); if(e.cd > 0) return; }
+    if(e.stav !== "utok" && e.stav !== "jdi" || e.lezu3) return; const c = e.stav === "utok" && e.cilE && !e.cilE.mrtvy ? e.cilE : null; if(c && dist(e, c) <= dosahUtokuBezp(e, c)) return;
+    const o = this.vedle(e); if(o && zautoc(e, o, 0)){ e.sek3 = o; e.sekT = G.cas+.45; }
+  }
+};
+const updJednotkuPredKralemB = updJednotku;
+updJednotku = function(e, dt){
+  if(e.kind !== "kral" && e.kind !== "hrdina" || e.naPalube || e.mrtvy || SYNC.jsemKlient()) return updJednotkuPredKralemB(e, dt);
+  KRALB.pred(e); const cd0 = e.cd, bojoval = e.stav === "utok" && !!e.cilE && e.cilE.mrtvy, r = updJednotkuPredKralemB(e, dt); if(!e.mrtvy){ KRALB.dalsi(e, bojoval); KRALB.po(e, cd0, dt); } return r;
+};
+const ublizPredStrazcem = ubliz;
+ubliz = function(cil){
+  if(!cil || cil.kind !== "hrdina" || cil.stav !== "jdi" || !cil.domuC || cil.cil !== cil.domuC) return ublizPredStrazcem.apply(this, arguments);
+  const c = cil.cil, r = ublizPredStrazcem.apply(this, arguments); if(!cil.mrtvy && cil.stav === "utok"){ cil.stav = "jdi"; cil.cil = c; cil.cilE = null; } return r;
+};
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -60904,7 +61183,7 @@ VERZE = "v158";
 /* v172 – ÚROVNĚ BOTŮ DÁL OD SEBE (tabulka MOZEK.UM v p79). */
 /* v174 – NAJÍT KRÁLE za 500 zlata v hradu, umí to i boti a jdou po něm (p92). */
 /* v176 – SKUPINY CTRL+ČÍSLO i na české klávesnici, řádka skupin (p96); kdo není vidět, počítá se v delších krocích (p97). */
-VERZE = "v177";
+VERZE = "v178";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
