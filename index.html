@@ -37055,10 +37055,6 @@ let tahne=null, mys={x:0,y:0}, dotykRezim="posun";
    vůbec nedopočítá a propadne. `panelDrzi` = "právě se něčeho v panelu
    dotýkám" – dokud je true, pravidelné přemalování panelu se přeskočí. */
 let panelDrzi = false;
-/* Skupiny jednotek (Ctrl+1..9 uloží, 1..9 vybere) – na přání "skupiny
-   jednotek jako v Age of Empires". Osobní, nesynchronizuje se po síti,
-   každý hráč má svoje. */
-const skupinyJednotek = {};
 
 /* Na přání "tlacitko, kdyz kliknu na mapu tak vsem ukaze krizek, barvu
    ma podle toho, kdo ho poslal, a po 10 vterinach zmizi" – pingy se
@@ -37261,29 +37257,12 @@ function nastavOvladani(){
     if(ev.key==="Escape") zrusStaveni();
     if(ev.key.toLowerCase()==="v" && !G.divak) vyberVojsko();
     if(ev.key.toLowerCase()==="t" && !G.divak) vsichniTezit();
-    if(ev.key==="+"||ev.key==="=") nastavZoom(G.zoom*1.15, window.innerWidth/2, window.innerHeight/2);
+    /* na české klávesnici píše horní řada čísel „+ěščřžýáí" – to jsou skupiny (p96), ne přiblížení */
+    if((ev.key==="+"||ev.key==="=") && !/^Digit[1-9]$/.test(ev.code||"")) nastavZoom(G.zoom*1.15, window.innerWidth/2, window.innerHeight/2);
     if(ev.key==="-") nastavZoom(G.zoom*0.87, window.innerWidth/2, window.innerHeight/2);
     // Na přání "kliknu na jednotku/budovu a delete ji znici"
     if((ev.key==="Delete"||ev.key==="Backspace") && !G.divak && !G.konec) znicVybrane();
-    /* Na přání "skupiny jednotek (Ctrl+1, Ctrl+2…)" – Ctrl+číslo uloží
-       aktuální výběr vlastních jednotek pod tu číslici, samotná číslice
-       ho pak zase vybere (stejné jako v Age of Empires). */
-    if(/^[1-9]$/.test(ev.key)){
-      if(ev.ctrlKey || ev.metaKey){
-        ev.preventDefault();
-        const moje = G.sel.filter(e=>jeMuj(e.side) && e.druh==="jednotka" && !e.mrtvy);
-        if(moje.length){
-          skupinyJednotek[ev.key] = moje.map(u=>u.id);
-          zprava("🔢 Skupina "+ev.key+" uložena ("+moje.length+")","dobre");
-        }
-      }else if(!G.divak){
-        const ids = skupinyJednotek[ev.key];
-        if(ids){
-          const zive = ids.map(id=>G.ents.find(e=>e.id===id)).filter(e=>e && !e.mrtvy);
-          if(zive.length){ vyber(zive); zvuk("klik"); }
-        }
-      }
-    }
+    /* skupiny Ctrl+1 až 9 obsluhuje p96 */
   });
   window.addEventListener("keyup", ev=>{ klavesy[ev.key.toLowerCase()]=false; });
 
@@ -37724,6 +37703,8 @@ function ukazNapovedu(){
    přibude něco, co hráč fakt pozná. Nejnovější nahoře. */
 function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
+    • <b>🔢 Skupiny jako v Age of Empires</b> – označ vojáky a dej Ctrl + 1 (až 9). Potom stačí kdykoliv zmáčknout 1 a jsou označení. Dvakrát 1 k nim skočí kamera, Shift + 1 je přidá k ostatním. Skupiny vidíš vlevo dole a jde na ně i kliknout. Na telefonu a Xboxu je na to tlačítko ➕<br>
+    • <b>🧈 Plynulejší hra</b> – velká města počítačů už hru tolik nebrzdí<br>
     • <b>👀 Jen se dívat</b> – v SINGLEPLAYERu se křížkem odebereš ze hry a koukáš, jak hrají samy počítače (klidně osm). Klikni ve skóre na jméno a kamera k němu doletí. Hru jde i zastavit a uložit<br>
     • <b>🌍 Boti na Celé Zeměkouli</b> – lodě už neuvíznou na moři, zvědové se vyloďují na jiných kontinentech a koho uvidí, na toho se hned chystají<br>
     • <b>🤝 Týmy počítačů drží spolu</b> – bydlí blízko sebe, brání se navzájem, útočí ve stejnou chvíli a u nepřítele si postaví opevnění<br>
@@ -37839,7 +37820,6 @@ function ukazNovinky(){
     • <b>Den a noc</b> – 10 minut je světlo, pak 10 minut tma a budovám se rozsvítí okýnka<br>
     • <b>Počasí</b> – čas od času přijde déšť nebo mlha (a déšť trochu léčí poškozené budovy)<br>
     • <b>Tržiště</b> – nová budova, kde směníš dřevo nebo železo za zlato, i naopak<br>
-    • <b>Skupiny jednotek</b> – Ctrl+1 až 9 uloží vybrané vojáky, číslo bez Ctrl je zase vybere (jako v Age of Empires)<br>
     • Vesničané umí opravovat poškozené budovy i stroje (beranidlo, trebuchet) – jen to něco stojí<br>
     • Tlačítko 🏳️ Vzdát se v pauze, ping 📍 na minimapě, křížek u rozkazu „jdi sem"<br>
     • Hrad teď střílí silně jako tři věže dohromady<br>
@@ -43443,7 +43423,7 @@ function rozestupJednotky(){
         for(let ki = hlava[ry*sl+rx]; ki !== -1; ki = dalsi[ki]){
           if(ki <= i) continue;                 // každou dvojici jednou
           const b = J[ki];
-          if(b.mrtvy) continue;
+          if(b.mrtvy || a.dt3 > 0 && b.dt3 > 0) continue;   // v176: tihle dva se teď ani nepohnuli (p97)
           if(nekdoLeta && a.leti !== b.leti) continue;   // v159: gryf letí nad ostatními
           if(a._fg && a._fg === b._fg && (a.stav === "jdi" || b.stav === "jdi")) continue;   // v158: ve formaci se při řazení pustí (p72)
           const dx = b.x - a.x, dy = (b.y - a.y) * 1.6;
@@ -43489,17 +43469,17 @@ function budMrizku(){
     const j = cy*sl + cx;
     BUDM.dalsi[i] = BUDM.hlava[j]; BUDM.hlava[j] = i;
   }
-  BUDM.cas = G.cas; BUDM.pocet = n;
+  BUDM.cas = G.cas; BUDM.pocet = n; BUDM.B = B; BUDM.nid = G.nextId;
 }
 
 function rozestupOdBudov(){
   const J = G.jednotky, B = G.budovy;
   if(!B.length) return;
-  if(BUDM.cas !== G.cas || BUDM.pocet !== B.length) budMrizku();
+  if(BUDM.B !== B || BUDM.pocet !== B.length || BUDM.nid !== G.nextId || Math.abs(G.cas-BUDM.cas) > 2) budMrizku();     // v176: domy se nehýbou, stačí při změně
   const c = BUDM.bunka, sl = BUDM.sl, ra = BUDM.ra;
   for(let i = 0; i < J.length; i++){
     const a = J[i];
-    if(a.mrtvy || a.kotva || a.bojKotva || a.naPalube) continue;
+    if(a.mrtvy || a.kotva || a.bojKotva || a.naPalube || a.dt3 > 0) continue;
     const cx = Math.min(sl-1, Math.max(0, (a.x/c)|0));
     const cy = Math.min(ra-1, Math.max(0, (a.y/c)|0));
     for(let ry = Math.max(0, cy-1); ry <= Math.min(ra-1, cy+1); ry++)
@@ -43545,7 +43525,7 @@ function rozestupOdBudov(){
 function rozestupZTerenu(){
   if(typeof TEREN === "undefined" || !TEREN.pripraven) return;
   for(const u of G.jednotky){
-    if(u.mrtvy || u.naPalube) continue;
+    if(u.mrtvy || u.naPalube || u.dt3 > 0) continue;
     if(TEREN.smiTam(u, u.x, u.y)){ u.okX = u.x; u.okY = u.y; continue; }
     /* v169: dav ho strčil do vody nebo na skálu → sklouzne po kraji nebo zůstane, kde stál (dřív odskočil o celých 40 px) */
     if(u.okX !== undefined && Math.abs(u.okX-u.x) < 60 && Math.abs(u.okY-u.y) < 60 && TEREN.smiTam(u, u.okX, u.okY)){
@@ -59189,6 +59169,103 @@ MOZEK.armada = function(si, H, m, s){
   return armadaPredPartou.call(this, si, H, m, s, arguments[4]);
 };
 
+/* ============================================================
+   126) SKUPINY JAKO V AGE OF EMPIRES  (v176)
+   „podrzis ctrl s 1,2,3,4… tak se to oznaci jako skupina a kdyz je potrebujes staci zmacknout to cislo"
+   Ctrl+číslo = ulož, číslo = vyber, dvakrát číslo = skoč tam kamerou, Shift+číslo = přidej k výběru.
+   Dřív to na české klávesnici vůbec nešlo: horní řada tam píše „+ěščřžýáí", ne číslice – proto se dívá
+   na místo klávesy (Digit1…), ne na znak. Skupiny si pamatuje každý hráč sám, po síti se neposílají.
+   ============================================================ */
+const SKUPINY = {
+  M: {}, klic: "", posl: {n: 0, t: 0}, el: null, txt: "",
+  cislo(ev){ const m = /^Digit([1-9])$/.exec(ev.code||""); return m ? +m[1] : /^[1-9]$/.test(ev.key||"") ? +ev.key : 0; },
+  /* F5 uprostřed hry: skupiny se pamatují k téhle hře (jiná hra má jiné číslo světa) */
+  hra(){ const k = "nunisci_skup_"+G.seed+"_"+G.mapa+"_"+G.ja; if(k === this.klic) return; this.klic = k; this.M = {}; try{ const o = JSON.parse(sessionStorage.getItem(k)); if(o) this.vezmi(o); }catch(e){} },
+  vezmi(o){ this.M = {}; for(let i = 1; i <= 9; i++) if(Array.isArray(o[i])) this.M[i] = o[i].filter(Number.isFinite); },
+  pamatuj(){ try{ sessionStorage.setItem(this.klic, JSON.stringify(this.M)); }catch(e){} },
+  smi(){ return G.bezi && !G.konec && !G.divak && !FILM.hraje; },
+  moje(L){ const V = L.filter(e => e && !e.mrtvy && jeMuj(e.side)), J = V.filter(e => e.druh === "jednotka"); return J.length ? J : V.filter(e => e.druh === "budova"); },
+  clenove(n){ const I = this.M[n]; if(!I || !I.length) return []; const S = new Set(I), je = e => S.has(e.id) && !e.mrtvy && jeMuj(e.side); return G.jednotky.filter(je).concat(G.budovy.filter(je)); },
+  /* kdo je na lodi, toho vybrat nejde – vybere se loď, která ho veze */
+  kVyberu(n){
+    const o = new Set(); for(const e of this.clenove(n)){ if(!e.naPalube){ o.add(e); continue; } if(e.vUkrytu) continue; const l = e.naPalube.druh ? e.naPalube : G.jednotky.find(q => jePrevoz(q) && !q.mrtvy && jeMuj(q.side) && Math.abs(q.x-e.x)+Math.abs(q.y-e.y) < 8); if(l && !l.mrtvy && l.druh === "jednotka") o.add(l); }
+    return [...o];
+  },
+  uloz(n){
+    this.hra(); const L = this.moje(G.sel); if(!L.length){ zprava("🔢 Nejdřív někoho označ, a pak dej Ctrl + "+n+".", "zle"); return; }
+    const S = new Set(L.map(e => e.id)); for(const k in this.M) if(+k !== n){ this.M[k] = this.M[k].filter(i => !S.has(i)); if(!this.M[k].length) delete this.M[k]; }     // každý je jen v jedné skupině, jako v AoE
+    this.M[n] = [...S]; this.pamatuj(); this.posl.n = 0; zvuk("klik"); zprava("🔢 Skupina "+n+" uložena ("+L.length+"). Příště stačí zmáčknout "+n+".", "dobre"); this.lista();
+  },
+  volej(n, pridat){
+    this.hra(); const L = this.kVyberu(n), t = performance.now(); if(!L.length) return;
+    const znovu = !pridat && this.posl.n === n && t-this.posl.t < 500; this.posl = {n, t};
+    if(znovu) this.skoc(L); else{ if(G.stavim){ zrusStaveni(); skryjNahledZdi(); } const S = new Set(L); vyber(pridat ? this.moje(G.sel).filter(e => !S.has(e) && e.druh === L[0].druh).concat(L) : L); zvuk("klik"); }
+    this.lista();
+  },
+  /* kamera letí tam, kde je jich nejvíc pohromadě */
+  skoc(L){ let nej = L[0], nv = 0; const k = Math.max(1, Math.ceil(L.length/16)); for(let i = 0; i < L.length; i += k){ let v = 0; for(const q of L) if(dist2(q.x, q.y, L[i].x, L[i].y) < 300) v++; if(v > nv){ nv = v; nej = L[i]; } } kameraNa(nej.x, nej.y); },
+  volne(){ for(let i = 1; i <= 9; i++) if(!this.clenove(i).length) return i; return 0; },
+  /* malá řádka nad spodním panelem: ukáže se, jen když nějaká skupina je */
+  lista(){
+    let d = this.el; if(!d){ d = this.el = document.createElement("div"); d.id = "skupTl"; document.body.appendChild(d); d.addEventListener("mousedown", ev => ev.stopPropagation()); d.addEventListener("touchstart", ev => ev.stopPropagation(), {passive: true}); }
+    const jde = this.smi(); if(jde) this.hra(); let h = ""; const V = new Set(jde ? G.sel : []);
+    if(jde) for(let n = 1; n <= 9; n++){ const L = this.clenove(n); if(!L.length) continue; const p = {}; let k = L[0].kind; for(const e of L){ p[e.kind] = (p[e.kind]||0)+1; if(p[e.kind] > p[k]) k = e.kind; } const on = V.size && L.every(e => V.has(e) || e.naPalube) && L.some(e => V.has(e)); h += `<button data-n="${n}" class="${on ? "on" : ""}" title="Skupina ${n}: klávesa ${n} ji vybere, dvakrát ${n} k ní skočí"><b>${n}</b><span>${(BUD[k] ? BUD[k].ik||IKONA_BUDOVY[k]||"🏠" : JED[k].ik||"⚔️")}</span><i>${L.length}</i></button>`; }
+    /* telefon, Xbox a ovladač nemají Ctrl – skupinu udělá tlačítko */
+    if(jde && (JE_MOBIL || JE_XBOX || PAD.zap) && this.moje(G.sel).length > 1 && !h.includes('class="on"') && this.volne()) h += '<button data-n="0" title="Udělat z označených skupinu"><b>➕</b><i>skupina</i></button>';
+    d.style.display = h ? "flex" : "none"; if(!h){ this.txt = ""; return; }
+    if(h !== this.txt){ this.txt = h; d.innerHTML = h; for(const b of d.children) b.onclick = () => { const n = +b.dataset.n; if(n) this.volej(n, OKENKO.shift); else this.uloz(this.volne()); }; }
+    const P = document.getElementById("panel"), y = P && P.offsetHeight ? window.innerHeight-P.getBoundingClientRect().top+8 : 8; if(d._y !== y){ d._y = y; d.style.bottom = y+"px"; }
+  }
+};
+window.addEventListener("keydown", ev => {
+  const n = SKUPINY.cislo(ev); if(!n || ev.altKey || !SKUPINY.smi()) return; const a = document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+  ev.preventDefault(); if(ev.repeat) return; if(ev.ctrlKey || ev.metaKey) SKUPINY.uloz(n); else SKUPINY.volej(n, ev.shiftKey);
+});
+setInterval(() => { try{ SKUPINY.lista(); }catch(e){ console.error("skupiny", e); } }, 400);
+const vyberPredSkupinami = vyber;
+vyber = function(){ const r = vyberPredSkupinami.apply(this, arguments); if(SKUPINY.txt) SKUPINY.lista(); return r; };
+/* uložená hra si skupiny pamatuje taky */
+const ulozStavPredSkupinami = ulozStav;
+ulozStav = function(){ const S = ulozStavPredSkupinami.apply(this, arguments); SKUPINY.hra(); S.skup = SKUPINY.M; return S; };
+const obnovSvetPredSkupinami = obnovSvet;
+obnovSvet = function(S){ const r = obnovSvetPredSkupinami.apply(this, arguments); SKUPINY.hra(); if(S && S.skup){ SKUPINY.vezmi(S.skup); SKUPINY.pamatuj(); } return r; };
+{ const st = document.createElement("style"); st.textContent = `
+#skupTl{position:fixed;left:12px;bottom:160px;z-index:98;display:none;gap:5px;flex-wrap:wrap;max-width:60vw}
+#skupTl button{display:flex;align-items:center;gap:4px;height:30px;padding:0 8px 0 5px;border:2px solid #7a6438;border-radius:8px;background:#2a1f0dcc;color:#fff3d6;font:14px Georgia,'Times New Roman',serif;cursor:pointer}
+#skupTl b{min-width:18px;text-align:center;color:#ffd96b;font-size:16px}#skupTl i{font-style:normal}#skupTl span{font-size:15px;line-height:1}
+#skupTl button:hover{filter:brightness(1.25)}#skupTl button.on{border-color:#ffd96b;background:#5a3f12ee}
+body.mobil #skupTl{left:6px;max-width:72vw}body.mobil #skupTl button{height:36px}`; document.head.appendChild(st); }
+
+/* ============================================================
+   127) KDO NENÍ VIDĚT, POČÍTÁ SE V DELŠÍCH KROCÍCH  (v176)
+   „zkus aby to nebylo zasekany od te nedele"
+   Boti od v162 staví dvakrát větší města, a hra přitom šedesátkrát za vteřinu počítala i jednotky a domy,
+   které nikdo nevidí. Ty teď udělají jeden delší krok místo tří krátkých (stejně daleko, stejně rychle).
+   Kdo je na obrazovce nebo kousek od ní, počítá se dál každý snímek. Hraje-li se po síti, je krok kratší,
+   aby kamarádovi chodila poloha stejně plynule.
+   Jména končí trojkou, takže se do uložené hry nezapisují (p50).
+   ============================================================ */
+const SETRI = {
+  zap: true, cas: -1, n: 0, kolik: 1, prum: 0,
+  prah(){ return G.rezim === "multi" ? .05 : .1; },          // nejdelší povolený krok
+  skryty(e){ return !!e.mlhaSkryt || (R3.zap ? !!R3.rohy && !R3.videt(e.x, e.y, (e.vel||40)+240) : mimoObraz(e.x, e.y)); },
+  /* jednou za snímek: po kolika snímcích přijde na skrytého řada (podle toho, jak rychle hra zrovna běží) */
+  snimek(dt){ this.cas = G.cas; this.n++; this.prum = this.prum ? this.prum*.95+dt*.05 : dt; if(this.n%24 === 1) this.kolik = klam(Math.floor(this.prah()/this.prum+.12), 1, 6); },
+  /* vrátí, o kolik se má věc teď posunout; 0 = ještě počká a čas se jí sčítá */
+  krok(e, dt){
+    if(G.cas !== this.cas) this.snimek(dt); const c = e.dt3||0;
+    if(!this.zap){ if(!c) return dt; e.dt3 = 0; return c+dt; }
+    if(!(--e.vi3 > 0)){ e.vi3 = 7+(e.id&3); e.skr3 = this.skryty(e); }
+    if(!e.skr3){ if(!c) return dt; e.dt3 = 0; return c+dt; }
+    /* střídají se podle čísla, ať nepřijdou všichni ve stejném snímku */
+    const d = c+dt; if((this.n+e.id)%this.kolik && d+dt < this.prah()*1.4){ e.dt3 = d; return 0; } e.dt3 = 0; return d;
+  }
+};
+const updJednotkuPredSetrenim = updJednotku;
+updJednotku = function(e, dt){ const d = SETRI.krok(e, dt); if(d > 0) return updJednotkuPredSetrenim(e, d); };
+const updBudovuPredSetrenim = updBudovu;
+updBudovu = function(b, dt){ const d = SETRI.krok(b, dt); if(d > 0) return updBudovuPredSetrenim(b, d); };
+
 
 /* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
@@ -60401,7 +60478,8 @@ VERZE = "v158";
 /* v171 – MAJÁK JEN NA BŘEHU MOŘE (p84), KRÁL NA ÚTĚKU SE NEOTÁČÍ ZA KAŽDOU RANOU (p91). */
 /* v172 – ÚROVNĚ BOTŮ DÁL OD SEBE (tabulka MOZEK.UM v p79). */
 /* v174 – NAJÍT KRÁLE za 500 zlata v hradu, umí to i boti a jdou po něm (p92). */
-VERZE = "v175";
+/* v176 – SKUPINY CTRL+ČÍSLO i na české klávesnici, řádka skupin (p96); kdo není vidět, počítá se v delších krocích (p97). */
+VERZE = "v176";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
