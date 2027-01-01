@@ -37696,6 +37696,7 @@ function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
     • <b>🏰 Počítače stavějí hradby</b> – i boti si teď obeženou město zdí s branami, díry po útoku zase zazdí a na jejich hrad budeš potřebovat beranidla<br>
     • <b>👑 Král má tvoji barvu</b> – svítí mu v meči, v žezle i na koruně, takže ho zepředu hned poznáš<br>
+    • <b>🛡️ Strážci zůstanou u krále</b> – daleko od krále je nepošleš, otočí se a běží zpátky k němu<br>
     • <b>🐫 Daleký obchod se vyplatí</b> – čím dál jsou tržiště od sebe, tím víc zlata karavan přiveze. Hned vedle sebe skoro nic<br>
     • <b>🚶 Most bez zasekávání</b> – z mostu se jde kamkoli hladce, nikdo se nezasekne u kraje. Hradby a brány jsou třikrát dražší<br>
     • <b>🌉 Most po kouskách</b> – staví se jako hradby: táhni od břehu, dokud nedosáhneš na druhou pevninu. Čím delší most, tím dražší každý další kousek<br>
@@ -60439,6 +60440,35 @@ NET.posli = function(m){
 };
 
 /* ============================================================
+   133) STRÁŽCI KRÁLE ZŮSTANOU U KRÁLE  (v185)
+   „kdyz je nekdo oznaci a furt s nimi klika nekam tak jsou bez krale … v nejake rozumne vzdalenosti od krale
+   nedovolej jit dal a nebudou te poslouchat a pujdou zpatky za kralem"
+   Do 440 kroků od krále strážce poslouchá. Jakmile by šel dál, otočí se a běží ke králi; cestou už žádný rozkaz nebere.
+   Král na lodi nebo na jiné pevnině = pravidlo neplatí, jinak by se k němu strážci nikdy nedostali.
+   ============================================================ */
+const STRAZ = {
+  MEZ: 440, DOMA: 135,
+  kral(e){ const k = najdiKraleStrazce(e.side); return k && !k.mrtvy && !k.naPalube && !(TEREN.pripraven && TEREN.jeVoda && !stejnaPevnina(e.x, e.y, k.x, k.y)) ? k : null; },
+  domu(e, k){ e.stav = "jdi"; e.cilE = null; e.hlavniCil = null; e.hlidka = null; e.namorniCil = null; e.doUkrytu = null; e.cesta = null; e.cestaCas = 0; e.cil = e.domuC = {x: k.x+(e.id*37%80)-40, y: k.y+(e.id*53%80)-40}; },
+  krok(e){
+    if(e.naPalube){ e.domu3 = 0; return; } const k = this.kral(e); if(!k){ e.domu3 = 0; return; } const d = dist2(e.x, e.y, k.x, k.y);
+    if(e.domu3){
+      if(d < this.DOMA || e.lezu3 && d < this.MEZ){ e.domu3 = 0; if(e.cil === e.domuC && e.stav === "jdi"){ e.stav = "stoj"; e.klid = false; } return; }
+      if(e.stav !== "jdi" || e.cil !== e.domuC || !e.cil || dist2(e.cil.x, e.cil.y, k.x, k.y) > 110) this.domu(e, k); return;         // jiný rozkaz neplatí, a když král popojde, jde se za ním
+    }
+    if(d <= this.MEZ) return; const sam = e.stav === "jdi" && e.cil === e.domuC; e.domu3 = 1; if(sam) return;
+    const proc = e.stav === "jdi" && k.stav !== "jdi" || e.stav === "nalod"; this.domu(e, k); if(!proc) return;
+    const H = G.hraci[e.side]; if(H && !H.bot && !(G.cas-H.strazR3 < 8 && G.cas >= H.strazR3)){ H.strazR3 = G.cas; ROZ.rekni(e.side, "🛡️ Strážci nenechají krále samotného. Tak daleko nejdou a vracejí se k němu!", "zle"); }
+  }
+};
+const updJednotkuPredStrazi = updJednotku;
+updJednotku = function(e, dt){
+  if(e.kind === "hrdina" && !e.mrtvy && !SYNC.jsemKlient() && !(e.strK3 > G.cas && e.strK3 < G.cas+.5)){ e.strK3 = G.cas+(e.domu3 ? .05 : .15); STRAZ.krok(e); }
+  return updJednotkuPredStrazi.apply(this, arguments);
+};
+JED.hrdina.popis = "Nejsilnější bojovník civilizace. Brání krále a daleko od něj nejde: když ho pošleš moc daleko, otočí se a vrátí se ke králi.";
+
+/* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
 
    H.zabil/H.zboril/H.ztracenoJednotek/H.ztracenoBudov se počítaly jen
@@ -61650,7 +61680,7 @@ VERZE = "v158";
 /* v172 – ÚROVNĚ BOTŮ DÁL OD SEBE (tabulka MOZEK.UM v p79). */
 /* v174 – NAJÍT KRÁLE za 500 zlata v hradu, umí to i boti a jdou po něm (p92). */
 /* v176 – SKUPINY CTRL+ČÍSLO i na české klávesnici, řádka skupin (p96); kdo není vidět, počítá se v delších krocích (p97). */
-VERZE = "v184";
+VERZE = "v185";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
