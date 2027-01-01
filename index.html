@@ -34430,7 +34430,7 @@ const BUD = {
      (cvici:[]), obchodní tlačítka řeší obnovPanel() (p5.html) a obchod()
      (p4a.html). */
   trziste:{jm:"Tržiště", hp:600, r:44, vel:106, cena:{drevo:100,zelezo:30}, cas:18,
-    popis:"Směníš tu dřevo nebo železo za zlato, i naopak – když ti něco chybí. Cvičí i KARAVAN.",
+    popis:"Směníš tu dřevo nebo železo za zlato, i naopak – když ti něco chybí. Cvičí i KARAVAN – čím dál od spojencova tržiště ho postavíš, tím víc karavany vydělají.",
     cvici:["karavan"]},
   /* zed:1 = hradba/brána. Vydrží mnohem víc než ostatní budovy a staví se do řady tažením. */
   hradba:{jm:"Hradba", hp:2000, r:26, vel:76, cena:{drevo:27,zelezo:6}, cas:3.6, zed:1,
@@ -34474,7 +34474,7 @@ const JED = {
      zabít, tak radši af po bezpečné trase. */
   karavan:{jm:"Karavan", nebojuje:1, ik:"🐫", hp:130, r:22, vel:108, rychlost:92, utok:0, dostrel:0, rychUtoku:1,
     cena:{zlato:70,drevo:50}, cas:14,
-    popis:"Pošli ho na spojencovo tržiště – bude tam a zpátky vozit zboží a vydělávat zlato. Neumí se bránit!"},
+    popis:"Pošli ho na spojencovo tržiště – bude tam a zpátky vozit zboží a vydělávat zlato. Čím dál jsou tržiště od sebe, tím víc zlata přiveze. Cesta ale trvá déle a karavan se neumí bránit!"},
 
   /* MNICH (v132) – neumí se prát. Sám pořád dokola léčí nejbližšího
      zraněného svého i spojencova panáčka a každou minutu se mu nabije
@@ -36028,16 +36028,11 @@ function updJednotku(e, dt){
     case "obchod": {
       const cil = e.cilE;
       if(!cil || cil.mrtvy || !cil.hotova){ e.stav="stoj"; e.cilE=null; e.trhDomov=null; e.trhCil=null; break; }
+      if(e.vykl3 > G.cas && e.vykl3 < G.cas+2) break;            // zrovna vykládá
       const dosah = e.r + cil.r + 12;
       if(e.slotOId!==cil.id){ e.slotO = slotBod(e, cil, dosah-2); e.slotOId = cil.id; }
       if(jdiKZdi(e, e.slotO.x, e.slotO.y, dt, 7) || dist(e,cil) <= dosah){
-        const H = G.hraci[e.side];
-        if(H){
-          const vzdal = dist(e.trhDomov, e.trhCil);
-          const zisk = Math.min(60, Math.round(vzdal*0.05));
-          H.res.zlato += zisk;
-          if(jeMuj(e.side)){ jiskra(e.x, e.y-e.vel*0.6, "+"+zisk+" 🪙", "#ffe08a"); zvuk("mince"); obnovHud(); }
-        }
+        if(e.trhDomov && e.trhCil) KARAV.vyloz(e);                 // v184: čím dál, tím víc (p105)
         const dalsi = (cil===e.trhCil) ? e.trhDomov : e.trhCil;
         if(dalsi && !dalsi.mrtvy && dalsi.hotova){ e.cilE = dalsi; e.slotOId = null; }
         else { e.stav="stoj"; e.cilE=null; e.trhDomov=null; e.trhCil=null; }
@@ -36704,15 +36699,7 @@ function rozkaz(x,y){
      && cil.side!==G.ja && !jeNepritel(G.ja, cil.side)){
     const karavany = moji.filter(u=>u.kind==="karavan");
     if(karavany.length){
-      let poslan = false;
-      for(const u of karavany){
-        const domov = nejbliz(G.budovy, u.x, u.y, b=>b.side===u.side && b.hotova && b.kind==="trziste");
-        if(!domov || dist(domov, cil) < 150) continue;
-        u.trhDomov = domov; u.trhCil = cil; u.cilE = cil; u.stav = "obchod"; u.hlidka = null;
-        poslan = true;
-      }
-      if(!poslan){ zvuk("chyba"); zprava("Tržiště jsou na sebe moc blízko, karavan by nevydělal nic.","zle"); }
-      else { jiskra(cil.x, cil.y-cil.vel*0.6, "🐫", "#ffe08a"); zvuk("klik"); }
+      KARAV.posli(karavany, cil);
       for(const u of moji) if(u.kind!=="karavan"){ u.stav="jdi"; u.cil={x,y}; u.cilE=null; }
       return;
     }
@@ -36926,7 +36913,7 @@ function obnovPanel(){
       stav = "staví se "+Math.round(e.postup*100)+"%";
     /* na přání – ať je vidět i síla (útok) a rychlost, ne jen životy */
     }else if(jeJed && e.kind==="karavan"){
-      stav += e.stav==="obchod" ? " · 🐫 obchoduje" : " · 🐫 nečinný, pošli ho na spojencovo tržiště";
+      stav += e.stav==="obchod" ? " · 🐫 obchoduje"+KARAV.popis(e) : " · 🐫 nečinný, pošli ho na spojencovo tržiště";
     }else if(jeJed && def.utok>0){
       stav += " · ⚔"+Math.round(statJ(e.kind,e.side,"utok"))+" · 🏃"+Math.round(statJ(e.kind,e.side,"rychlost"));
     }else if(e.druh==="budova" && def.utok>0){
@@ -37709,6 +37696,7 @@ function ukazNovinky(){
   document.getElementById("novinkyText").innerHTML = `
     • <b>🏰 Počítače stavějí hradby</b> – i boti si teď obeženou město zdí s branami, díry po útoku zase zazdí a na jejich hrad budeš potřebovat beranidla<br>
     • <b>👑 Král má tvoji barvu</b> – svítí mu v meči, v žezle i na koruně, takže ho zepředu hned poznáš<br>
+    • <b>🐫 Daleký obchod se vyplatí</b> – čím dál jsou tržiště od sebe, tím víc zlata karavan přiveze. Hned vedle sebe skoro nic<br>
     • <b>🚶 Most bez zasekávání</b> – z mostu se jde kamkoli hladce, nikdo se nezasekne u kraje. Hradby a brány jsou třikrát dražší<br>
     • <b>🌉 Most po kouskách</b> – staví se jako hradby: táhni od břehu, dokud nedosáhneš na druhou pevninu. Čím delší most, tím dražší každý další kousek<br>
     • <b>🗼 Hradby plné věží</b> – Obehnat město teď přidá dvě věže ke každé bráně a další kolem dokola. Další klik doplní, co chybí, a opraví poškozené kusy<br>
@@ -60416,6 +60404,41 @@ setInterval(() => {
 }, 400);
 
 /* ============================================================
+   132) KARAVANY: ČÍM DÁL, TÍM VÍC  (v184)
+   „kdyz je postavis hned vedle sebe tak vydelavaji uplne stejne … cim dal jsou tim vic vydelavaji
+   ale zase to ty karavany nevylozi tak casto"
+   Dřív bylo za cestu nejvýš 60 zlata, takže nejvíc vydělala tržiště u sebe (vykládalo se pořád).
+   Teď dálka přidává dvakrát: za cestu je zlata mnohem víc a i za minutu o něco víc.
+   ============================================================ */
+const KARAV = {
+  ODSTUP: 156,                       // tolik z cesty se neujede (karavan zastaví už u kraje tržiště)
+  NEJ: 180, VYKLADA: 1,
+  /* zlato za jednu cestu: ujetá dálka × kolik zlata za vteřinu si taková dálka zaslouží */
+  zisk(a, b){ const s = Math.max(0, dist(a, b)-this.ODSTUP), t = s/92+this.VYKLADA; return s ? t*5*s/(s+1400) : 0; },
+  domov(u, cil){ let n = null, nd = 1e9; for(const b of G.budovy){ if(b.side !== u.side || b.kind !== "trziste" || !b.hotova || b.mrtvy || dist(b, cil) < this.NEJ) continue; const d = dist(b, u); if(d < nd){ nd = d; n = b; } } return n; },
+  posli(L, cil){
+    let z = null; for(const u of L){ const d = this.domov(u, cil); if(!d) continue; u.trhDomov = d; u.trhCil = cil; if(!SYNC.jsemKlient()){ u.cilE = cil; u.slotOId = null; u.stav = "obchod"; u.hlidka = null; u.vykl3 = 0; } z = z === null ? this.zisk(d, cil) : Math.max(z, this.zisk(d, cil)); }
+    if(this.cizi) return; if(z === null){ zvuk("chyba"); zprava(G.budovy.some(b => jeMuj(b.side) && b.kind === "trziste" && b.hotova && !b.mrtvy) ? "🐫 Tržiště jsou moc blízko u sebe, karavan by nic nevydělal. Čím dál od sebe, tím víc zlata!" : "🐫 Nejdřív potřebuješ svoje vlastní tržiště.", "zle"); }
+    else{ jiskra(cil.x, cil.y-cil.vel*.6, "🐫 "+this.slovo(z)+" 🪙 za cestu", "#ffe08a"); zvuk("klik"); }
+  },
+  slovo(z){ return z < 9.5 ? z.toFixed(1).replace(".", ",").replace(",0", "") : ""+Math.round(z); },
+  popis(e){ return e.trhDomov && e.trhCil ? " +"+this.slovo(this.zisk(e.trhDomov, e.trhCil))+"🪙 za cestu" : ""; },
+  /* dojel: vyloží, chvilku stojí a jede zpátky; zlomky zlata se sčítají */
+  vyloz(e){
+    const H = G.hraci[e.side]; if(!H) return; e.karZb = (e.karZb||0)+this.zisk(e.trhDomov, e.trhCil); const n = Math.floor(e.karZb); e.karZb -= n; e.vykl3 = G.cas+this.VYKLADA; if(!n) return;
+    H.res.zlato += n; if(jeMuj(e.side)){ jiskra(e.x, e.y-e.vel*.6, "+"+n+" 🪙", "#ffe08a"); zvuk("mince"); obnovHud(); }
+  }
+};
+const provedCiziPredKaravanou = SYNC.provedCizi;
+SYNC.provedCizi = function(){ KARAV.cizi = 1; try{ return provedCiziPredKaravanou.apply(this, arguments); }finally{ KARAV.cizi = 0; } };
+/* připojený kamarád: hned vidí, kolik mu cesta vydělá */
+const posliPredKaravanou = NET.posli;
+NET.posli = function(m){
+  if(m && m.cmd === "rozkaz" && m.cil && SYNC.jsemKlient()){ const c = G.budovy.find(b => b.id === m.cil); if(c && c.kind === "trziste" && c.hotova && c.side !== G.ja && !jeNepritel(G.ja, c.side)){ const L = G.sel.filter(u => u.kind === "karavan" && jeMuj(u.side)); if(L.length) KARAV.posli(L, c); } }
+  return posliPredKaravanou.apply(NET, arguments);
+};
+
+/* ============================================================
    66) v43 — MULTIPLAYER: STATISTIKY SE ZAČNOU SYNCHRONIZOVAT
 
    H.zabil/H.zboril/H.ztracenoJednotek/H.ztracenoBudov se počítaly jen
@@ -61627,7 +61650,7 @@ VERZE = "v158";
 /* v172 – ÚROVNĚ BOTŮ DÁL OD SEBE (tabulka MOZEK.UM v p79). */
 /* v174 – NAJÍT KRÁLE za 500 zlata v hradu, umí to i boti a jdou po něm (p92). */
 /* v176 – SKUPINY CTRL+ČÍSLO i na české klávesnici, řádka skupin (p96); kdo není vidět, počítá se v delších krocích (p97). */
-VERZE = "v183";
+VERZE = "v184";
 const updJednotkuPredKaravanem = updJednotku;
 updJednotku = function(e, dt){
   if(e.kind === "karavan" && e.stav === "utok"){
